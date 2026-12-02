@@ -76,6 +76,17 @@ export class ImportsService {
     return { duplicate, run: await this.importer.processRun(principal.institutionId, run.id, filePath) };
   }
 
+  /** Derniers imports de l'institution, du plus récent au plus ancien (sans le détail des erreurs). */
+  async list(principal: Principal, limit = 50): Promise<Omit<ImportRun, 'errors'>[]> {
+    return this.db.withInstitution(principal.institutionId, async (c) =>
+      (await c.query(
+        `SELECT id, connector, dataset, file_name, status, rows_total, rows_ok, rows_error, requested_by, created_at, finished_at
+         FROM import_runs ORDER BY created_at DESC LIMIT $1`,
+        [limit],
+      )).rows,
+    );
+  }
+
   async get(principal: Principal, id: string): Promise<ImportRun> {
     if (!UUID.test(id)) throw new NotFoundException('Import introuvable.');
     const run = await this.db.withInstitution(principal.institutionId, async (c) =>

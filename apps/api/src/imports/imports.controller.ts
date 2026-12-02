@@ -14,6 +14,12 @@ export class ImportsController {
     return this.imports.listConnectors();
   }
 
+  @Get()
+  @Roles(Role.Admin, Role.Compliance)
+  list(@CurrentPrincipal() principal: Principal) {
+    return this.imports.list(principal);
+  }
+
   /** Dépôt d'un fichier d'arrêté. 202 : accepté (traitement en file ou déjà terminé en mode inline). */
   @Post(':connector/:dataset')
   @HttpCode(202)

@@ -33,7 +33,7 @@ export class CustomersService {
       const rows = (
         await c.query(
           `SELECT ${CUSTOMER_COLUMNS} FROM customers ${where}
-           ORDER BY coalesce(last_name, company_name), first_name, id
+           ORDER BY lower(coalesce(last_name, company_name)), lower(first_name), id
            LIMIT $${params.length - 1} OFFSET $${params.length}`,
           params,
         )

@@ -1,0 +1,86 @@
+import { clearSession, loadSession } from './session';
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** Appel à l'API avec l'identité de la session. Une session refusée renvoie vers la connexion. */
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const s = loadSession();
+  const headers = new Headers(init.headers);
+  if (s?.kind === 'keycloak' && s.accessToken) headers.set('Authorization', `Bearer ${s.accessToken}`);
+  if (s?.kind === 'dev') {
+    headers.set('x-dev-user', s.username);
+    headers.set('x-dev-institution', s.institution);
+    headers.set('x-dev-roles', s.roles.join(','));
+    if (s.devToken) headers.set('x-dev-token', s.devToken);
+  }
+  const res = await fetch(`/api/v1${path}`, { ...init, headers });
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  if (res.status === 401) {
+    clearSession();
+    window.location.assign('/connexion?expiree=1');
+  }
+  if (!res.ok) {
+    const msg = body?.message;
+    throw new ApiError(Array.isArray(msg) ? msg.join(' ') : msg ?? `Erreur ${res.status}`, res.status);
+  }
+  return body as T;
+}
+
+export interface Customer {
+  id: string;
+  external_ref: string;
+  kind: 'PERSON' | 'COMPANY';
+  first_name: string | null;
+  last_name: string | null;
+  company_name: string | null;
+  birth_date: string | null;
+  phone: string | null;
+  email: string | null;
+  branch_code: string | null;
+  segment: string | null;
+  kyc_status: 'PENDING' | 'VALID' | 'EXPIRED';
+  risk_level: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+  source_updated_at: string | null;
+}
+
+export interface Account {
+  id: string;
+  external_ref: string;
+  product_code: string;
+  currency: string;
+  balance: string | null;
+  status: 'OPEN' | 'BLOCKED' | 'CLOSED';
+  opened_at: string | null;
+}
+
+export interface Page<T> {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: T[];
+}
+
+export interface ImportRun {
+  id: string;
+  connector: string;
+  dataset: 'customers' | 'accounts';
+  file_name: string;
+  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'DONE_WITH_ERRORS' | 'FAILED';
+  rows_total: number;
+  rows_ok: number;
+  rows_error: number;
+  errors?: { line: number; message: string }[];
+  requested_by: string;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface Connector {
+  id: string;
+  label: string;
+  datasets: string[];
+}

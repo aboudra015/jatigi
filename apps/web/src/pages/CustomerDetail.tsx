@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Account, api, ApiError, Customer } from '../api';
+import { ACCOUNT_STATUS, customerName, day, KYC, money, phone, RISK } from '../format';
+
+type Detail = Customer & { accounts: Account[] };
+
+export function CustomerDetail() {
+  const { id } = useParams();
+  const [c, setC] = useState<Detail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<Detail>(`/customers/${id}`).then(setC, (e: ApiError) =>
+      setError(e.status === 404 ? 'Ce client n’existe pas dans votre institution.' : e.message),
+    );
+  }, [id]);
+
+  if (error)
+    return (
+      <>
+        <Link to="/clients" className="back">Retour aux clients</Link>
+        <p className="notice notice-bad">{error}</p>
+      </>
+    );
+  if (!c) return <p className="muted">Chargement de la fiche…</p>;
+
+  // Encours en FCFA sur les comptes non clôturés ; les autres devises sont listées à part.
+  const live = c.accounts.filter((a) => a.status !== 'CLOSED' && a.balance !== null);
+  const liveXof = live.filter((a) => a.currency === 'XOF');
+  const xof = liveXof.reduce((s, a) => s + Number(a.balance), 0);
+  const kyc = KYC[c.kyc_status];
+
+  return (
+    <>
+      <Link to="/clients" className="back">Retour aux clients</Link>
+
+      <header className="client-head">
+        <div>
+          <h1>{customerName(c)}</h1>
+          <p className="muted">
+            {c.kind === 'COMPANY' ? 'Personne morale' : 'Particulier'}, client n° {c.external_ref}
+          </p>
+        </div>
+        <div className="client-tags">
+          <span className={`tag tag-${kyc.tone}`}>{kyc.label}</span>
+          {c.risk_level && <span className="tag tag-muted">Risque {RISK[c.risk_level].toLowerCase()}</span>}
+        </div>
+      </header>
+
+      <section className="figure" aria-label="Encours">
+        <p className="figure-value">{money(xof)}</p>
+        <p className="figure-label">
+          d’encours sur {liveXof.length} compte{liveXof.length > 1 ? 's actifs' : ' actif'} en francs CFA
+        </p>
+      </section>
+
+      <div className="columns">
+        <section aria-labelledby="ident">
+          <h2 id="ident">Identité et contact</h2>
+          <dl className="facts">
+            {c.kind === 'PERSON' && (
+              <>
+                <dt>Date de naissance</dt>
+                <dd>{day(c.birth_date)}</dd>
+              </>
+            )}
+            <dt>Téléphone</dt>
+            <dd>{c.phone ? <a href={`tel:${c.phone}`}>{phone(c.phone)}</a> : '—'}</dd>
+            <dt>E-mail</dt>
+            <dd>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : '—'}</dd>
+            <dt>Agence</dt>
+            <dd>{c.branch_code ?? '—'}</dd>
+            <dt>Segment</dt>
+            <dd>{c.segment ?? '—'}</dd>
+            <dt>Données du SIB au</dt>
+            <dd>{day(c.source_updated_at)}</dd>
+          </dl>
+        </section>
+
+        <section aria-labelledby="comptes">
+          <h2 id="comptes">Comptes</h2>
+          {c.accounts.length === 0 ? (
+            <p className="muted">Aucun compte importé pour ce client.</p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Compte</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Ouvert le</th>
+                    <th scope="col" className="num">Solde</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.accounts.map((a) => (
+                    <tr key={a.id}>
+                      <td>
+                        {a.product_code}
+                        <span className="sub">n°{'\u00a0'}{a.external_ref}</span>
+                      </td>
+                      <td>
+                        <span className={`tag tag-${ACCOUNT_STATUS[a.status].tone}`}>{ACCOUNT_STATUS[a.status].label}</span>
+                      </td>
+                      <td className="nowrap">{day(a.opened_at)}</td>
+                      <td className={`num nowrap${Number(a.balance) < 0 ? ' negative' : ''}`}>{money(a.balance, a.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      <p className="muted small">Votre consultation de cette fiche est enregistrée dans le journal d’audit.</p>
+    </>
+  );
+}

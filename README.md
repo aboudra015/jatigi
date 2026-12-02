@@ -5,7 +5,20 @@
 Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
 Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 
-Ce dépôt contient le **sprint 0** : le socle technique, le modèle client et le premier connecteur fichier.
+Ce dépôt contient les **sprints 0 et 1** : le socle technique, le modèle client, le premier connecteur fichier
+et l'interface web (recherche de clients, fiche 360°, imports SIB).
+
+## Interface web (sprint 1)
+
+| Écran | Qui | Contenu |
+| --- | --- | --- |
+| Connexion | tous | Keycloak (flux OIDC code + PKCE) ou, sur une instance de démo, nom, institution, rôle et code d'accès |
+| Clients | chargé de clientèle, conformité, admin | Recherche par nom, raison sociale, téléphone ou numéro client ; statut KYC |
+| Fiche client | idem | Identité et contact, encours en FCFA, comptes et soldes ; la consultation est tracée |
+| Imports SIB | admin (dépôt), conformité (lecture) | Dépôt d'un arrêté, rapport ligne par ligne, historique |
+
+L'interface (`apps/web`, React + Vite) est servie par l'API depuis la même image Docker : une seule adresse, pas de CORS.
+En développement : `cd apps/web && npm run dev` (port 5173, appels relayés vers l'API sur le port 3000).
 
 ## Ce que fait le sprint 0
 
@@ -26,6 +39,8 @@ Ce dépôt contient le **sprint 0** : le socle technique, le modèle client et l
 | Méthode | Route | Rôles |
 | --- | --- | --- |
 | GET | `/health` | public |
+| GET | `/api/v1` et `/api/v1/auth/config` | public |
+| GET | `/api/v1/imports` (historique) | admin, conformité |
 | GET | `/api/v1/customers?q=&page=&pageSize=` | chargé de clientèle, conformité, admin |
 | GET | `/api/v1/customers/:id` (fiche + comptes, consultation tracée) | chargé de clientèle, conformité, admin |
 | GET | `/api/v1/imports/connectors` | admin |
@@ -75,7 +90,7 @@ Render n'a pas de région en Afrique : aucune donnée réelle de banque ne doit 
 
 | Réglage | Valeur |
 | --- | --- |
-| Service | Web service Docker, `apps/api/Dockerfile`, contexte `apps/api` |
+| Service | Web service Docker, `Dockerfile` à la racine (API + interface) |
 | Démarrage | `sh render-start.sh` (migrations puis API) ; configuration complète dans `render.yaml` |
 | Base | Render Postgres ; un seul utilisateur, soumis à la RLS (FORCE) |
 | Imports | `IMPORT_MODE=inline` : pas de Redis ni de worker |
@@ -94,7 +109,7 @@ cd apps/api
 npm test                       # 11 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 17 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm run test:e2e               # 19 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
 ```
 
 Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
@@ -111,12 +126,15 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 - Un import interrompu en cours de traitement reste au statut `RUNNING` ; la reprise automatique est à faire.
 - Import ligne par ligne : suffisant pour des milliers de lignes, à optimiser (lots) pour les gros arrêtés.
-- Pas encore d'interface web (sprint 1), ni de module KYC, ventes ou réclamations.
+- Pas encore de module KYC, ventes ou réclamations (sprint 2).
+- Keycloak n'est pas déployé sur la démo Render : connexion par code d'accès en attendant.
 
 ## Arborescence
 
 ```
 apps/api/            API NestJS, worker d'import, migrations, tests, fichiers d'exemple
+apps/web/            Interface web React + Vite
+Dockerfile           Image unique API + interface
 infra/postgres/      Création des rôles, données de démonstration
 infra/keycloak/      Realm Keycloak de démonstration
 docker-compose.yml   Environnement local complet

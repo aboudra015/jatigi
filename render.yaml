@@ -7,8 +7,8 @@ services:
     branch: main
     region: frankfurt
     plan: starter
-    dockerfilePath: ./apps/api/Dockerfile
-    dockerContext: ./apps/api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     dockerCommand: sh render-start.sh
     healthCheckPath: /health
     envVars:

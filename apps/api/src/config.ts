@@ -10,6 +10,8 @@ export interface AppConfig {
   importMode: ImportMode;
   importDir: string;
   maxUploadBytes: number;
+  /** Dossier du build de l'interface web, servi à la racine. Absent : API seule. */
+  webDir?: string;
   auth: {
     mode: AuthMode;
     issuer?: string;
@@ -18,6 +20,8 @@ export interface AppConfig {
     institutionClaim: string;
     /** Mode dev : secret à présenter dans l'en-tête x-dev-token (obligatoire hors poste de développement). */
     devToken?: string;
+    /** Client Keycloak public utilisé par l'interface web (flux PKCE). */
+    webClientId: string;
   };
 }
 
@@ -49,6 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     importMode,
     importDir: env.IMPORT_DIR ?? '/tmp/jatigi-imports',
     maxUploadBytes: Number(env.MAX_UPLOAD_MB ?? 50) * 1024 * 1024,
+    webDir: env.WEB_DIR || undefined,
     auth: {
       mode,
       issuer,
@@ -57,6 +62,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       jwksUrl: env.KEYCLOAK_JWKS_URL ?? (issuer ? `${issuer}/protocol/openid-connect/certs` : undefined),
       institutionClaim: env.KEYCLOAK_INSTITUTION_CLAIM ?? 'institution',
       devToken,
+      webClientId: env.KEYCLOAK_WEB_CLIENT_ID ?? 'jatigi-web',
     },
   };
 }

@@ -79,7 +79,7 @@ beforeAll(async () => {
     imports: [AppModule.register({ config, jwks: createLocalJWKSet({ keys: [jwk] }) })],
   }).compile();
   app = moduleRef.createNestApplication({ logger: false });
-  app.setGlobalPrefix('api/v1', { exclude: ['', 'health'] });
+  app.setGlobalPrefix('api/v1', { exclude: ['health'] });
   await app.init();
 });
 
@@ -99,9 +99,14 @@ describe('santé et authentification', () => {
     await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok', database: 'ok' });
   });
 
-  it('GET / présente le service sans authentification', async () => {
-    const res = await request(app.getHttpServer()).get('/').expect(200);
+  it('GET /api/v1 présente le service sans authentification', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1').expect(200);
     expect(res.body).toMatchObject({ service: 'Jatigi API', health: '/health' });
+  });
+
+  it('expose le mode de connexion sans secret', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1/auth/config').expect(200);
+    expect(res.body).toEqual({ mode: 'keycloak', keycloak: { authority: ISSUER, clientId: 'jatigi-web' } });
   });
 
   it('refuse une requête sans jeton', async () => {
@@ -167,6 +172,16 @@ describe('import des arrêtés (format Amplitude fictif)', () => {
     const res = await upload(await as('BOA-ML', 'jatigi-admin'), 'amplitude-exemple', 'customers', 'faux.csv', Buffer.from('A;B\n1;2\n'));
     expect(res.body.run.status).toBe('FAILED');
     expect(res.body.run.errors[0].message).toMatch(/Colonnes absentes/);
+  });
+
+  it('liste l’historique des imports, le plus récent en premier', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/imports')
+      .set('Authorization', await as('BOA-ML', 'conformite'))
+      .expect(200);
+    expect(res.body.length).toBe(4);
+    expect(res.body[0].file_name).toBe('faux.csv');
+    expect(res.body[0].errors).toBeUndefined();
   });
 
   it('permet à la conformité de suivre un import', async () => {

@@ -1,6 +1,7 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { MulterModule } from '@nestjs/platform-express';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import { JWTVerifyGetKey } from 'jose';
 import { memoryStorage } from 'multer';
 import { AuditService } from './audit/audit.service';
@@ -44,6 +45,10 @@ export class AppModule {
       module: AppModule,
       imports: [
         MulterModule.register({ storage: memoryStorage(), limits: { fileSize: config.maxUploadBytes, files: 1 } }),
+        // Interface web : fichiers statiques à la racine, renvoi vers index.html pour les routes du navigateur.
+        ...(config.webDir
+          ? [ServeStaticModule.forRoot({ rootPath: config.webDir, exclude: ['/api/{*path}', '/health'] })]
+          : []),
       ],
       controllers: [RootController, HealthController, CustomersController, ImportsController],
       providers: [

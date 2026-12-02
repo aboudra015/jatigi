@@ -1,0 +1,36 @@
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Layout } from './Layout';
+import { CustomerDetail } from './pages/CustomerDetail';
+import { Customers } from './pages/Customers';
+import { Imports } from './pages/Imports';
+import { Login, LoginCallback } from './pages/Login';
+import { hasRole, loadSession } from './session';
+
+function RequireSession({ children }: { children: JSX.Element }) {
+  const location = useLocation();
+  return loadSession() ? children : <Navigate to="/connexion" replace state={{ from: location.pathname }} />;
+}
+
+export function App() {
+  useLocation(); // relit la session à chaque navigation (connexion, déconnexion)
+  const session = loadSession();
+  return (
+    <Routes>
+      <Route path="/connexion" element={<Login />} />
+      <Route path="/connexion/retour" element={<LoginCallback />} />
+      <Route
+        element={
+          <RequireSession>
+            <Layout />
+          </RequireSession>
+        }
+      >
+        <Route path="/" element={<Navigate to="/clients" replace />} />
+        <Route path="/clients" element={<Customers />} />
+        <Route path="/clients/:id" element={<CustomerDetail />} />
+        {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/imports" element={<Imports />} />}
+        <Route path="*" element={<Navigate to="/clients" replace />} />
+      </Route>
+    </Routes>
+  );
+}

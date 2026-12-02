@@ -10,7 +10,7 @@ import { ConnectorDefinition, DatasetMapping } from './mapping';
 
 const generic: ConnectorDefinition = {
   id: 'generique',
-  label: 'Format générique Jatigi (UTF-8, « ; », dates AAAA-MM-JJ)',
+  label: 'Format générique Jatigi',
   datasets: {
     customers: {
       delimiter: ';',
@@ -83,7 +83,7 @@ export const CONNECTORS: ConnectorDefinition[] = [
   generic,
   {
     id: 'amplitude-exemple',
-    label: 'Amplitude — format d’exemple fictif, à remplacer par le format réel de la banque',
+    label: 'Amplitude (exemple fictif)',
     datasets: { customers: amplitudeCustomers, accounts: amplitudeAccounts },
   },
 ];
