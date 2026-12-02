@@ -61,7 +61,8 @@ export class FileImporter {
           await c.query('SAVEPOINT row');
           try {
             if (run.dataset === 'customers') await upsertCustomer(c, institutionId, value, run.source_time);
-            else await upsertAccount(c, institutionId, value, run.source_time);
+            else if (run.dataset === 'accounts') await upsertAccount(c, institutionId, value, run.source_time);
+            else await upsertArrear(c, institutionId, value, run.source_time);
             await c.query('RELEASE SAVEPOINT row');
             ok++;
           } catch (e) {
@@ -70,6 +71,15 @@ export class FileImporter {
           }
         }
         errors.sort((a, b) => a.line - b.line);
+        // Le fichier des impayés est la liste complète du jour : un impayé absent est régularisé.
+        // Par prudence, on ne régularise rien si une ligne est en erreur (elle pourrait être l'absente).
+        if (run.dataset === 'arrears' && errors.length === 0) {
+          await c.query(
+            `UPDATE arrears SET status = 'SETTLED', settled_at = now()
+             WHERE status <> 'SETTLED' AND source_updated_at < $1`,
+            [run.source_time],
+          );
+        }
         const status = errors.length ? 'DONE_WITH_ERRORS' : 'DONE';
         const done = (
           await c.query(
@@ -141,5 +151,23 @@ async function upsertAccount(c: PoolClient, institutionId: string, v: MappedRow,
        source_updated_at = EXCLUDED.source_updated_at, updated_at = now()
      WHERE accounts.source_updated_at IS NULL OR accounts.source_updated_at <= EXCLUDED.source_updated_at`,
     [institutionId, customer.id, v.external_ref, v.product_code, v.currency ?? 'XOF', v.balance, v.status, v.opened_at, sourceTime],
+  );
+}
+
+/** Impayé d'un compte : créé, mis à jour, ou rouvert s'il avait été régularisé. */
+async function upsertArrear(c: PoolClient, institutionId: string, v: MappedRow, sourceTime: Date) {
+  const account = (await c.query('SELECT id, customer_id FROM accounts WHERE external_ref = $1', [v.account_ref])).rows[0];
+  if (!account) throw new Error(`Compte ${v.account_ref} inconnu : importer les comptes avant les impayés`);
+  await c.query(
+    `INSERT INTO arrears (institution_id, account_id, customer_id, amount_due, currency, days_past_due, source_updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (institution_id, account_id) DO UPDATE SET
+       amount_due = EXCLUDED.amount_due, currency = EXCLUDED.currency, days_past_due = EXCLUDED.days_past_due,
+       source_updated_at = EXCLUDED.source_updated_at,
+       status = CASE WHEN arrears.status = 'SETTLED' THEN 'OPEN' ELSE arrears.status END,
+       first_seen_at = CASE WHEN arrears.status = 'SETTLED' THEN now() ELSE arrears.first_seen_at END,
+       settled_at = NULL
+     WHERE arrears.source_updated_at <= EXCLUDED.source_updated_at`,
+    [institutionId, account.id, account.customer_id, v.amount_due, v.currency ?? 'XOF', Number(v.days_past_due), sourceTime],
   );
 }

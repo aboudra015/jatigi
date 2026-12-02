@@ -87,7 +87,7 @@ export function Imports() {
 function UploadForm({ onDone }: { onDone: (run: ImportRun) => void }) {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [connector, setConnector] = useState('');
-  const [dataset, setDataset] = useState<'customers' | 'accounts'>('customers');
+  const [dataset, setDataset] = useState<'customers' | 'accounts' | 'arrears'>('customers');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'bad' | 'info'; text: string } | null>(null);
@@ -144,13 +144,17 @@ function UploadForm({ onDone }: { onDone: (run: ImportRun) => void }) {
             <input type="radio" name="dataset" checked={dataset === 'accounts'} onChange={() => setDataset('accounts')} />
             Comptes
           </label>
+          <label className="inline">
+            <input type="radio" name="dataset" checked={dataset === 'arrears'} onChange={() => setDataset('arrears')} />
+            Impayés
+          </label>
         </fieldset>
         <label>
           Fichier
           <input type="file" accept=".csv,.txt,.dat" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
       </div>
-      <p className="muted small">Importez les clients avant les comptes : chaque compte est rattaché à un client existant.</p>
+      <p className="muted small">Importez dans l’ordre clients, comptes, puis impayés. Le fichier des impayés doit être la liste complète du jour : un impayé absent est considéré comme régularisé.</p>
       {message && <p className={`notice ${message.tone === 'bad' ? 'notice-bad' : ''}`}>{message.text}</p>}
       <button type="submit" className="primary" disabled={busy || !file}>
         {busy ? 'Import en cours…' : 'Importer le fichier'}

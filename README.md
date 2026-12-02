@@ -5,8 +5,19 @@
 Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
 Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 
-Ce dépôt contient les **sprints 0 à 4** : le MVP de la feuille de route et le premier module V2 (crédit) : socle technique, modèle client, connecteur
+Ce dépôt contient les **sprints 0 à 5** : le MVP de la feuille de route et les modules V2 crédit, recouvrement et campagnes : socle technique, modèle client, connecteur
 fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, réclamations, portefeuille et ventes.
+
+## Recouvrement amiable et campagnes (sprint 5)
+
+- **Impayés** : nouveau jeu de données `arrears` importé du SIB (compte, montant, jours de retard). Le fichier est la liste
+  complète du jour : un impayé absent est marqué régularisé, sauf si une ligne du fichier est en erreur (par prudence).
+  Tranches 1-30, 31-60, 61-90 et plus de 90 jours ; relances (appel, SMS, visite, courrier), promesses de paiement
+  (une promesse échue non régularisée est signalée), transmission au contentieux.
+- **Consentement** aux messages commerciaux recueilli et tracé sur la fiche client (loi malienne n°2013-015).
+- **Campagnes** (administrateur) : ciblage par segment, agence, type de client et produit détenu, **limité aux clients
+  consentants** ; estimation de la cible ; message personnalisé ({prenom}, {nom}) ; destinataires figés au lancement et
+  exportés (CSV) vers le prestataire d'envoi (passerelle SMS, WhatsApp Business, routeur e-mail). Aucun envoi direct à ce stade.
 
 ## Parcours crédit (sprint 4, premier module V2)
 
@@ -50,6 +61,8 @@ fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, r
 | Mon portefeuille | chargé de clientèle, admin | Actions à faire, clients confiés |
 | Ventes | tous (modification : chargé, admin) | Opportunités par étape, closes des 30 derniers jours |
 | Crédits | tous ; décision : analyste crédit ; export SIB : admin | Demandes par statut, dossier, capacité de remboursement, décision |
+| Recouvrement | chargé, conformité, admin | Impayés par tranche, relances, promesses, contentieux |
+| Campagnes | admin (conformité en lecture) | Ciblage des clients consentants, lancement, fichier pour l'envoi |
 
 L'interface (`apps/web`, React + Vite) est servie par l'API depuis la même image Docker : une seule adresse, pas de CORS.
 En développement : `cd apps/web && npm run dev` (port 5173, appels relayés vers l'API sur le port 3000).
@@ -92,6 +105,10 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 | POST | `/api/v1/loan-applications/:id/bic-consent`, `/documents/:kind/received`, `/submit`, `/withdraw` | chargé, admin |
 | POST | `/api/v1/loan-applications/:id/review`, `/decision` | analyste crédit |
 | POST | `/api/v1/loan-applications/sib-export` | admin |
+| GET | `/api/v1/collections`, `/api/v1/collections/summary`, `/api/v1/collections/:id` | chargé, conformité, admin |
+| POST | `/api/v1/collections/:id/actions`, `/escalate` | chargé, admin |
+| PUT | `/api/v1/customers/:id/marketing-consent` | chargé, admin |
+| POST / GET | `/api/v1/campaigns`, `/preview`, `/:id/launch`, `/:id/recipients.csv` | admin (conformité en lecture) |
 | POST / GET / PATCH | `/api/v1/opportunities`, `/api/v1/opportunities/:id`, `/api/v1/opportunities/summary` | chargé, admin (écriture) ; tous (lecture) |
 
 ## Connecteurs
@@ -153,10 +170,10 @@ curl -H "x-dev-token: $DEV_AUTH_TOKEN" -H "x-dev-user: demo" -H "x-dev-instituti
 
 ```bash
 cd apps/api
-npm test                       # 18 tests unitaires, sans dépendance
+npm test                       # 20 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 39 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm run test:e2e               # 46 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
 ```
 
 Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
@@ -173,7 +190,7 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 - Un import interrompu en cours de traitement reste au statut `RUNNING` ; la reprise automatique est à faire.
 - Import ligne par ligne : suffisant pour des milliers de lignes, à optimiser (lots) pour les gros arrêtés.
-- Modules V2 à venir : recouvrement, campagnes, polices et sinistres, bancassurance.
+- Modules V2 à venir : polices et sinistres, intermédiaires, bancassurance. Envoi direct des campagnes (connecteur de passerelle) à brancher.
 - Keycloak n'est pas déployé sur la démo Render : connexion par code d'accès en attendant.
 
 ## Arborescence

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Account, api, ApiError, Complaint, Customer } from '../api';
-import { ACCOUNT_STATUS, COMPLAINT_STATUS, customerName, day, KYC, money, phone, RISK } from '../format';
+import { Account, api, ApiError, Arrear, Complaint, Customer } from '../api';
+import { ACCOUNT_STATUS, ARREAR_STATUS, COMPLAINT_STATUS, customerName, day, KYC, money, moment, phone, RISK } from '../format';
+import { hasRole, loadSession } from '../session';
 import { ComplaintForm } from './ComplaintForm';
 import { KycPanel } from './KycPanel';
 import { LoansPanel } from './LoansPanel';
@@ -14,6 +15,8 @@ export function CustomerDetail() {
   const [c, setC] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [arrears, setArrears] = useState<Arrear[]>([]);
+  const canConsent = hasRole(loadSession(), 'charge-clientele', 'jatigi-admin');
   const [newComplaint, setNewComplaint] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
@@ -23,7 +26,17 @@ export function CustomerDetail() {
       setError(e.status === 404 ? 'Ce client n’existe pas dans votre institution.' : e.message),
     );
     api<Complaint[]>(`/complaints?filter=all&customerId=${id}`).then(setComplaints, () => setComplaints([]));
+    api<Arrear[]>(`/collections?filter=open&customerId=${id}`).then(setArrears, () => setArrears([]));
   }, [id, version]);
+
+  async function setConsent(optIn: boolean) {
+    try {
+      await api(`/customers/${id}/marketing-consent`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ optIn }) });
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   if (error)
     return (
@@ -56,6 +69,18 @@ export function CustomerDetail() {
           {c.risk_level && <span className="tag tag-muted">Risque {RISK[c.risk_level].toLowerCase()}</span>}
         </div>
       </header>
+
+      {arrears.length > 0 && (
+        <p className="deadline deadline-late">
+          Impayé{arrears.length > 1 ? 's' : ''} en cours :{' '}
+          {arrears.map((a, i) => (
+            <span key={a.id}>
+              {i > 0 && ' ; '}
+              <Link to={`/recouvrement/${a.id}`}>{money(a.amount_due, a.currency)} depuis {a.days_past_due} jours</Link> ({ARREAR_STATUS[a.status].label.toLowerCase()})
+            </span>
+          ))}
+        </p>
+      )}
 
       <section className="figure" aria-label="Encours">
         {liveXof.length > 0 ? (
@@ -90,6 +115,16 @@ export function CustomerDetail() {
             <dd>{c.segment ?? '—'}</dd>
             <dt>Données du SIB au</dt>
             <dd>{day(c.source_updated_at)}</dd>
+            <dt>Messages commerciaux</dt>
+            <dd>
+              {c.marketing_opt_in ? 'Accepte' : 'Pas de consentement'}
+              {c.marketing_opt_in_at && <span className="sub">depuis le {moment(c.marketing_opt_in_at)}</span>}
+              {canConsent && (
+                <button type="button" className="link-button small" onClick={() => setConsent(!c.marketing_opt_in)}>
+                  {c.marketing_opt_in ? 'Retirer le consentement' : 'Le client accepte'}
+                </button>
+              )}
+            </dd>
           </dl>
         </section>
 

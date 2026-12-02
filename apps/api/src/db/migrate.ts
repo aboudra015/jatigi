@@ -18,6 +18,8 @@ const APP_GRANTS = `
   GRANT SELECT, INSERT, UPDATE ON interactions, opportunities TO %ROLE%;
   GRANT SELECT, INSERT, UPDATE ON loan_applications, loan_documents TO %ROLE%;
   GRANT SELECT, INSERT ON loan_events TO %ROLE%;
+  GRANT SELECT, INSERT, UPDATE ON arrears, campaigns TO %ROLE%;
+  GRANT SELECT, INSERT ON collection_actions, campaign_recipients TO %ROLE%;
   GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO %ROLE%;
 `;
 

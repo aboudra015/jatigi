@@ -43,6 +43,16 @@ const generic: ConnectorDefinition = {
         opened_at: { column: 'opened_at', transforms: ['date_iso'] },
       },
     },
+    arrears: {
+      delimiter: ';',
+      encoding: 'utf8',
+      fields: {
+        account_ref: { column: 'account_ref', required: true },
+        amount_due: { column: 'amount_due', required: true, transforms: ['decimal'] },
+        currency: { column: 'currency', transforms: ['upper'], default: 'XOF' },
+        days_past_due: { column: 'days_past_due', required: true, transforms: ['integer'] },
+      },
+    },
   },
 };
 
@@ -79,12 +89,23 @@ const amplitudeAccounts: DatasetMapping = {
   },
 };
 
+const amplitudeArrears: DatasetMapping = {
+  delimiter: ';',
+  encoding: 'latin1',
+  fields: {
+    account_ref: { column: 'CPT_NUM', required: true },
+    amount_due: { column: 'MONTANT_IMPAYE', required: true, transforms: ['decimal_fr'] },
+    currency: { column: 'CPT_DEVISE', transforms: ['upper'], default: 'XOF' },
+    days_past_due: { column: 'NB_JOURS_RETARD', required: true, transforms: ['integer'] },
+  },
+};
+
 export const CONNECTORS: ConnectorDefinition[] = [
   generic,
   {
     id: 'amplitude-exemple',
     label: 'Amplitude (exemple fictif)',
-    datasets: { customers: amplitudeCustomers, accounts: amplitudeAccounts },
+    datasets: { customers: amplitudeCustomers, accounts: amplitudeAccounts, arrears: amplitudeArrears },
   },
 ];
 

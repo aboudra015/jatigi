@@ -484,3 +484,86 @@ describe('sprint 4 — parcours crédit', () => {
     expect((await call('get', '/loan-applications?filter=all', 'analyste-credit', undefined, 'AUTRE-ML')).body).toEqual([]);
   });
 });
+
+describe('sprint 5 — recouvrement amiable', () => {
+  const IMPAYES = 'amplitude-exemple_IMPAYES_20261201.csv';
+  const call = async (method: 'post' | 'get', path: string, role: string, body?: object, institution = 'BOA-ML') => {
+    const r = request(app.getHttpServer())[method](`/api/v1${path}`).set('Authorization', await as(institution, role));
+    return body ? r.send(body) : r;
+  };
+  let sahelArrear: string;
+
+  it('importe les impayés du SIB et les classe par tranche de retard', async () => {
+    const res = await upload(await as('BOA-ML', 'jatigi-admin'), 'amplitude-exemple', 'arrears', IMPAYES);
+    expect(res.body.run).toMatchObject({ status: 'DONE', rows_ok: 3 });
+    const summary = (await call('get', '/collections/summary', 'charge-clientele')).body;
+    const byBucket = Object.fromEntries(summary.map((s: { bucket: string; count: number; amount: string }) => [s.bucket, s]));
+    expect(byBucket['90+']).toMatchObject({ count: 1, amount: '1250000.00' });
+    expect(byBucket['31-60'].count).toBe(1);
+    const list = (await call('get', '/collections?bucket=90%2B', 'charge-clientele')).body;
+    expect(list[0]).toMatchObject({ customer_name: 'Sahel Négoce SARL', days_past_due: 95, account_ref: '25100010003' });
+    sahelArrear = list[0].id;
+  });
+
+  it('enregistre une promesse de paiement et signale si elle n’est pas tenue', async () => {
+    expect((await call('post', `/collections/${sahelArrear}/actions`, 'charge-clientele', { kind: 'PROMISE', promiseAmount: 500000 })).status).toBe(400);
+    const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const res = await call('post', `/collections/${sahelArrear}/actions`, 'charge-clientele', {
+      kind: 'PROMISE', text: 'Le gérant s’engage par téléphone.', promiseAmount: 500000, promiseDate: yesterday,
+    });
+    expect(res.body).toMatchObject({ status: 'PROMISE', promise_broken: true });
+    expect((await call('get', '/collections?filter=broken', 'charge-clientele')).body.map((a: { id: string }) => a.id)).toEqual([sahelArrear]);
+  });
+
+  it('régularise un impayé absent du fichier suivant, sans toucher aux autres', async () => {
+    const next = 'CPT_NUM;MONTANT_IMPAYE;CPT_DEVISE;NB_JOURS_RETARD\r\n25100010003;1 250 000,00;XOF;96\r\n25100010001;12 500,00;XOF;9\r\n';
+    await upload(await as('BOA-ML', 'jatigi-admin'), 'amplitude-exemple', 'arrears', 'IMPAYES_20261202.csv', Buffer.from(next, 'latin1'));
+    const settled = (await call('get', '/collections?filter=settled', 'charge-clientele')).body;
+    expect(settled.map((a: { account_ref: string }) => a.account_ref)).toEqual(['25100010002']);
+    expect((await call('get', `/collections/${sahelArrear}`, 'charge-clientele')).body).toMatchObject({ days_past_due: 96, status: 'PROMISE' });
+  });
+
+  it('transmet au contentieux et sort le dossier de l’amiable', async () => {
+    const res = await call('post', `/collections/${sahelArrear}/escalate`, 'charge-clientele', { reason: 'Promesse non tenue, plus de 90 jours.' });
+    expect(res.body.status).toBe('ESCALATED');
+    expect((await call('post', `/collections/${sahelArrear}/actions`, 'charge-clientele', { kind: 'CALL', text: 'x' })).status).toBe(409);
+    expect((await call('get', `/collections/${sahelArrear}`, 'charge-clientele', undefined, 'AUTRE-ML')).status).toBe(404);
+  });
+});
+
+describe('sprint 5 — campagnes', () => {
+  const call = async (method: 'post' | 'get' | 'put', path: string, role: string, body?: object) => {
+    const r = request(app.getHttpServer())[method](`/api/v1${path}`).set('Authorization', await as('BOA-ML', role));
+    return body ? r.send(body) : r;
+  };
+  let campaignId: string;
+
+  it('ne cible que les clients qui ont donné leur consentement', async () => {
+    const before = (await call('post', '/campaigns/preview', 'jatigi-admin', { channel: 'SMS', filters: { segments: ['part', 'prem'] } })).body;
+    expect(before).toEqual({ reached: 0, excludedNoConsent: 2 });
+    const traoreId = (await call('get', '/customers?q=traor', 'charge-clientele')).body.items[0].id;
+    const consent = await call('put', `/customers/${traoreId}/marketing-consent`, 'charge-clientele', { optIn: true });
+    expect(consent.body).toMatchObject({ marketing_opt_in: true, marketing_opt_in_by: 'user-charge-clientele' });
+    const after = (await call('post', '/campaigns/preview', 'jatigi-admin', { channel: 'SMS', filters: { segments: ['PART', 'PREM'] } })).body;
+    expect(after).toEqual({ reached: 1, excludedNoConsent: 1 });
+  });
+
+  it('refuse un SMS trop long et réserve les campagnes à l’administrateur', async () => {
+    expect((await call('post', '/campaigns', 'jatigi-admin', { name: 'x', channel: 'SMS', message: 'a'.repeat(460) })).status).toBe(400);
+    expect((await call('post', '/campaigns', 'charge-clientele', { name: 'x', channel: 'SMS', message: 'y' })).status).toBe(403);
+  });
+
+  it('fige les destinataires au lancement et exporte les messages personnalisés', async () => {
+    const created = await call('post', '/campaigns', 'jatigi-admin', {
+      name: 'Épargne Tabaski', channel: 'SMS', message: 'Bonjour {prenom}, ouvrez votre plan épargne Tabaski en agence.',
+      filters: { segments: ['PART', 'PREM'] },
+    });
+    campaignId = created.body.id;
+    expect((await call('get', `/campaigns/${campaignId}/recipients.csv`, 'jatigi-admin')).status).toBe(409);
+    const launched = await call('post', `/campaigns/${campaignId}/launch`, 'jatigi-admin');
+    expect(launched.body).toMatchObject({ status: 'READY', recipients_count: 1 });
+    expect((await call('post', `/campaigns/${campaignId}/launch`, 'jatigi-admin')).status).toBe(409);
+    const csv = (await call('get', `/campaigns/${campaignId}/recipients.csv`, 'jatigi-admin')).text.replace(/^﻿/, '');
+    expect(csv).toBe('destinataire;message\r\n+22376123456;Bonjour Aminata, ouvrez votre plan épargne Tabaski en agence.\r\n');
+  });
+});

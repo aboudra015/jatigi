@@ -4,10 +4,10 @@
  */
 import { parse } from 'csv-parse/sync';
 
-export type Dataset = 'customers' | 'accounts';
-export const DATASETS: Dataset[] = ['customers', 'accounts'];
+export type Dataset = 'customers' | 'accounts' | 'arrears';
+export const DATASETS: Dataset[] = ['customers', 'accounts', 'arrears'];
 
-export type Transform = 'trim' | 'upper' | 'lower' | 'date_dmy' | 'date_iso' | 'decimal_fr' | 'decimal' | 'phone' | 'email';
+export type Transform = 'trim' | 'upper' | 'lower' | 'date_dmy' | 'date_iso' | 'decimal_fr' | 'decimal' | 'integer' | 'phone' | 'email';
 
 export interface FieldRule {
   /** Nom de la colonne dans le fichier source. */
@@ -74,6 +74,9 @@ export function applyTransform(value: string, t: Transform, mapping: Pick<Datase
       if (!/^-?\d+(\.\d+)?$/.test(v)) throw new Error(`montant invalide « ${value} »`);
       return v;
     }
+    case 'integer':
+      if (!/^\d+$/.test(value)) throw new Error(`nombre entier invalide « ${value} »`);
+      return value;
     case 'decimal':
       if (!/^-?\d+(\.\d+)?$/.test(value)) throw new Error(`montant invalide « ${value} »`);
       return value;

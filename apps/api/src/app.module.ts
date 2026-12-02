@@ -27,6 +27,10 @@ import { SalesController } from './sales/sales.controller';
 import { SalesService } from './sales/sales.service';
 import { CreditController } from './credit/credit.controller';
 import { CreditService } from './credit/credit.service';
+import { CampaignsController } from './campaigns/campaigns.controller';
+import { CampaignsService } from './campaigns/campaigns.service';
+import { CollectionsController } from './collections/collections.controller';
+import { CollectionsService } from './collections/collections.service';
 
 export interface AppModuleOptions {
   config?: AppConfig;
@@ -59,7 +63,7 @@ export class AppModule {
           ? [ServeStaticModule.forRoot({ rootPath: config.webDir, exclude: ['/api/{*path}', '/health'] })]
           : []),
       ],
-      controllers: [RootController, HealthController, CustomersController, ImportsController, KycController, ComplaintsController, SalesController, CreditController],
+      controllers: [RootController, HealthController, CustomersController, ImportsController, KycController, ComplaintsController, SalesController, CreditController, CollectionsController, CampaignsController],
       providers: [
         ...coreProviders(config, options.jwks),
         TokenVerifier,
@@ -71,6 +75,8 @@ export class AppModule {
         ComplaintsService,
         SalesService,
         CreditService,
+        CollectionsService,
+        CampaignsService,
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
     };

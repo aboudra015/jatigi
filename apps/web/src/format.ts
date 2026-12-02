@@ -57,7 +57,7 @@ export const IMPORT_STATUS = {
   FAILED: { label: 'Échec', tone: 'bad' },
 } as const;
 
-export const DATASET = { customers: 'Clients', accounts: 'Comptes' } as const;
+export const DATASET = { customers: 'Clients', accounts: 'Comptes', arrears: 'Impayés' } as const;
 
 export const KYC_REASON = {
   EXPIRED: 'Dossier expiré',
@@ -156,3 +156,19 @@ export const LOAN_EVENT = {
 } as const;
 
 export const percent = (ratio: number) => `${(ratio * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+
+export const BUCKET = { '1-30': '1 à 30 jours', '31-60': '31 à 60 jours', '61-90': '61 à 90 jours', '90+': 'Plus de 90 jours' } as const;
+
+export const ARREAR_STATUS = {
+  OPEN: { label: 'À relancer', tone: 'wait' },
+  PROMISE: { label: 'Promesse de paiement', tone: 'wait' },
+  ESCALATED: { label: 'Transmis au contentieux', tone: 'bad' },
+  SETTLED: { label: 'Régularisé', tone: 'good' },
+} as const;
+
+export const COLLECTION_ACTION = {
+  CALL: 'Appel', SMS: 'SMS', VISIT: 'Visite', LETTER: 'Courrier de relance', PROMISE: 'Promesse de paiement',
+  ESCALATED: 'Transmis au contentieux', NOTE: 'Note',
+} as const;
+
+export const CAMPAIGN_CHANNEL = { SMS: 'SMS', WHATSAPP: 'WhatsApp', EMAIL: 'E-mail' } as const;

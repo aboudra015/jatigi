@@ -7,7 +7,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CUSTOMER_COLUMNS = `id, external_ref, kind, first_name, last_name, company_name, birth_date::text AS birth_date,
   phone, email, branch_code, segment, kyc_status, risk_level, pep, kyc_reviewed_at,
-  kyc_next_review_on::text AS kyc_next_review_on, assigned_to, source_updated_at, updated_at`;
+  kyc_next_review_on::text AS kyc_next_review_on, assigned_to, marketing_opt_in, marketing_opt_in_at, source_updated_at, updated_at`;
 
 export interface CustomerSearch {
   q?: string;

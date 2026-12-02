@@ -13,7 +13,7 @@ export class RootController {
     return {
       service: 'Jatigi API',
       description: 'CRM pour banques et assurances de l’UEMOA — instance de démonstration, données fictives uniquement.',
-      version: '0.4.0',
+      version: '0.5.0',
       health: '/health',
       routes: {
         'GET /api/v1/auth/config': 'Mode de connexion attendu par l’interface',

@@ -5,6 +5,9 @@ import { ComplaintDetail } from './pages/ComplaintDetail';
 import { Complaints } from './pages/Complaints';
 import { Compliance } from './pages/Compliance';
 import { Customers } from './pages/Customers';
+import { Campaigns } from './pages/Campaigns';
+import { CollectionDetail } from './pages/CollectionDetail';
+import { Collections } from './pages/Collections';
 import { LoanDetail } from './pages/LoanDetail';
 import { Loans } from './pages/Loans';
 import { Pipeline } from './pages/Pipeline';
@@ -37,6 +40,9 @@ export function App() {
         <Route path="/ventes" element={<Pipeline />} />
         <Route path="/credits" element={<Loans />} />
         <Route path="/credits/:id" element={<LoanDetail />} />
+        {hasRole(session, 'charge-clientele', 'conformite', 'jatigi-admin') && <Route path="/recouvrement" element={<Collections />} />}
+        {hasRole(session, 'charge-clientele', 'conformite', 'jatigi-admin') && <Route path="/recouvrement/:id" element={<CollectionDetail />} />}
+        {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/campagnes" element={<Campaigns />} />}
         <Route path="/clients" element={<Customers />} />
         <Route path="/clients/:id" element={<CustomerDetail />} />
         <Route path="/reclamations" element={<Complaints />} />

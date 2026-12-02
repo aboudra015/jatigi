@@ -114,7 +114,7 @@ tbody tr:hover, tbody tr[aria-current='true'] { background: #f0f3f9; }
 .figure { border-left: 4px solid var(--ochre); padding-left: 1rem; margin-bottom: 2rem; }
 .figure-value { font-size: 2rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
 .figure-label { color: var(--muted); margin: 0; }
-.columns { display: grid; grid-template-columns: minmax(16rem, 1fr) 2fr; gap: 2.5rem; margin-bottom: 1.5rem; }
+.columns { display: grid; grid-template-columns: minmax(20rem, 1fr) 1.5fr; gap: 2.5rem; margin-bottom: 1.5rem; }
 .columns.even { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem 1.25rem; margin: 0; }
 .facts dt { color: var(--muted); }
@@ -192,6 +192,15 @@ h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.6rem; }
 .checklist li.ok::after { content: ''; position: absolute; left: 0.3rem; top: 1.05rem; width: 0.3rem; height: 0.55rem; border: solid var(--white); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .checklist .secondary { flex-shrink: 0; }
 
+/* ---- Recouvrement et campagnes (sprint 5) ---- */
+.buckets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+.bucket { text-align: left; background: var(--white); border: 1px solid var(--line); border-top: 4px solid var(--ochre); border-radius: var(--radius-control); padding: 0.75rem 0.9rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.bucket-late { border-top-color: var(--bad); }
+.bucket[aria-pressed='true'] { outline: 2px solid var(--indigo); }
+.bucket-label { font-weight: 600; color: var(--muted); font-size: 0.875rem; }
+.bucket-amount { font-weight: 700; font-size: 1.2rem; }
+.facts .link-button { display: block; margin-top: 0.2rem; font-size: 0.875rem; text-align: left; }
+
 /* ---- Petits écrans ---- */
 @media (max-width: 52rem) {
   .shell { grid-template-columns: 1fr; }
@@ -202,6 +211,7 @@ h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.6rem; }
   .side nav { flex-direction: row; }
   .who { margin-top: 0; }
   .columns, .columns.even, .upload-grid, .two, .board { grid-template-columns: 1fr; }
+  .buckets { grid-template-columns: 1fr 1fr; }
   .todo li { flex-direction: column; align-items: flex-start; }
   .login { grid-template-columns: 1fr; }
   .login-band { display: none; }

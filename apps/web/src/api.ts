@@ -48,6 +48,8 @@ export interface Customer {
   kyc_reviewed_at: string | null;
   kyc_next_review_on: string | null;
   assigned_to: string | null;
+  marketing_opt_in: boolean;
+  marketing_opt_in_at: string | null;
   source_updated_at: string | null;
 }
 
@@ -149,7 +151,7 @@ export interface Page<T> {
 export interface ImportRun {
   id: string;
   connector: string;
-  dataset: 'customers' | 'accounts';
+  dataset: 'customers' | 'accounts' | 'arrears';
   file_name: string;
   status: 'QUEUED' | 'RUNNING' | 'DONE' | 'DONE_WITH_ERRORS' | 'FAILED';
   rows_total: number;
@@ -196,4 +198,41 @@ export interface LoanApplication {
   documents?: { kind: string; label: string; required: boolean; received_at: string | null; received_by: string | null }[];
   events?: { kind: string; text: string | null; actor: string; at: string }[];
   analysis?: { installment: number; ratio: number } | null;
+}
+
+export interface Arrear {
+  id: string;
+  account_id: string;
+  customer_id: string;
+  customer_name: string;
+  customer_ref: string;
+  phone: string | null;
+  assigned_to: string | null;
+  account_ref: string;
+  product_code: string;
+  amount_due: string;
+  currency: string;
+  days_past_due: number;
+  bucket: '1-30' | '31-60' | '61-90' | '90+';
+  status: 'OPEN' | 'PROMISE' | 'ESCALATED' | 'SETTLED';
+  promise_amount: string | null;
+  promise_date: string | null;
+  promise_broken: boolean;
+  first_seen_at: string;
+  settled_at: string | null;
+  last_action_at: string | null;
+  actions?: { kind: string; text: string | null; promise_amount: string | null; promise_date: string | null; actor: string; at: string }[];
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  channel: 'SMS' | 'WHATSAPP' | 'EMAIL';
+  message?: string;
+  filters?: { segments?: string[]; branches?: string[]; kind?: string; productCodes?: string[] };
+  status: 'DRAFT' | 'READY';
+  recipients_count: number | null;
+  created_by: string;
+  created_at: string;
+  launched_at: string | null;
 }
