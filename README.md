@@ -177,13 +177,17 @@ Render n'a pas de région en Afrique : aucune donnée réelle de banque ne doit 
 | Démarrage | `sh render-start.sh` (migrations puis API) ; configuration complète dans `render.yaml` |
 | Base | Render Postgres ; un seul utilisateur, soumis à la RLS (FORCE) |
 | Imports | `IMPORT_MODE=inline` : pas de Redis ni de worker |
-| Accès | `AUTH_MODE=dev` + `DEV_AUTH_TOKEN` (secret de 32 caractères minimum, en-tête `x-dev-token`) en attendant Keycloak |
+| Accès | Keycloak (`jatigi-keycloak`, `infra/keycloak/Dockerfile`), realm `jatigi` importé au premier démarrage |
+| Identité | Schéma `keycloak` de la même base ; l'API lit les clés et la découverte OpenID sur le réseau interne |
 
-```bash
-curl -H "x-dev-token: $DEV_AUTH_TOKEN" -H "x-dev-user: demo" -H "x-dev-institution: BOA-ML" -H "x-dev-roles: jatigi-admin" \
-  -F file=@apps/api/samples/amplitude-exemple_CLIENTS_20261201.csv \
-  https://<service>.onrender.com/api/v1/imports/amplitude-exemple/customers
-```
+Comptes de démo (institution BOA-ML) : `admin.boa`, `agent.boa`, `conformite.boa`, `credit.boa`, `sinistres.boa`.
+Leur mot de passe commun est la variable `JATIGI_DEMO_PASSWORD` du service `jatigi-keycloak` (générée par Render,
+visible dans l'onglet *Environment*). La console d'administration Keycloak utilise `admin-jatigi` et
+`KC_BOOTSTRAP_ADMIN_PASSWORD` ; ce compte d'amorçage est temporaire : créez un administrateur nominatif puis supprimez-le.
+
+Le realm n'est importé que s'il n'existe pas : une modification de `jatigi-realm.json` après le premier démarrage
+se fait dans la console (ou en supprimant le realm). Keycloak tient dans une instance *starter* (512 Mo) pour la démo ;
+il lui faut davantage de mémoire en production.
 
 ## Tests
 
@@ -202,7 +206,7 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 - Les rôles PostgreSQL `jatigi_owner` et `jatigi_app` ne doivent **jamais** être superutilisateurs : un superutilisateur contourne la RLS.
 - `AUTH_MODE=dev` (en-têtes `x-dev-*`) est refusé au démarrage si `NODE_ENV=production`.
-- Le fichier `infra/keycloak/jatigi-realm.json` est une configuration de démonstration ; il n'a pas encore été testé contre un Keycloak réel.
+- Le realm `infra/keycloak/jatigi-realm.json` a été testé avec Keycloak 26.4 (connexion PKCE de bout en bout) ; ses comptes sont des comptes de démonstration.
 - Les fichiers importés sont conservés dans `IMPORT_DIR` (droits 600) ; leur durée de conservation reste à définir avec la conformité.
 
 ## Limites connues (prochains sprints)
@@ -212,7 +216,6 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 - Envoi direct des campagnes (connecteur de passerelle) à brancher.
 - Assurance : les polices et primes sont saisies dans Jatigi ; l'import depuis le système de gestion de l'assureur
   (connecteur fichier `policies`) et le calcul des commissions réelles par encaissement restent à faire.
-- Keycloak n'est pas déployé sur la démo Render : connexion par code d'accès en attendant.
 
 ## Arborescence
 

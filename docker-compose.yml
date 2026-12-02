@@ -32,6 +32,8 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      JATIGI_DEMO_PASSWORD: ${JATIGI_DEMO_PASSWORD}
+      JATIGI_WEB_URL: http://localhost:5173
     volumes:
       - ./infra/keycloak/jatigi-realm.json:/opt/keycloak/data/import/jatigi-realm.json:ro
     ports: ["8080:8080"]

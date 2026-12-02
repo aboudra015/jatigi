@@ -53,15 +53,16 @@
       "name": "Jatigi — interface web",
       "publicClient": true,
       "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "http://localhost:5173/*"
+        "${JATIGI_WEB_URL}/connexion/retour"
       ],
       "webOrigins": [
-        "+"
+        "${JATIGI_WEB_URL}"
       ],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${JATIGI_WEB_URL}/connexion"
       },
       "protocolMappers": [
         {
@@ -105,7 +106,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "Demo-Jatigi-2026",
+          "value": "${JATIGI_DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -128,13 +129,83 @@
       "credentials": [
         {
           "type": "password",
-          "value": "Demo-Jatigi-2026",
+          "value": "${JATIGI_DEMO_PASSWORD}",
           "temporary": false
         }
       ],
       "realmRoles": [
         "charge-clientele"
       ]
+    },
+    {
+      "username": "conformite.boa",
+      "enabled": true,
+      "email": "conformite.boa@exemple.ml",
+      "emailVerified": true,
+      "firstName": "Conformité",
+      "lastName": "BOA",
+      "attributes": {
+        "institution": [
+          "BOA-ML"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JATIGI_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "conformite"
+      ]
+    },
+    {
+      "username": "credit.boa",
+      "enabled": true,
+      "email": "credit.boa@exemple.ml",
+      "emailVerified": true,
+      "firstName": "Crédit",
+      "lastName": "BOA",
+      "attributes": {
+        "institution": [
+          "BOA-ML"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JATIGI_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "analyste-credit"
+      ]
+    },
+    {
+      "username": "sinistres.boa",
+      "enabled": true,
+      "email": "sinistres.boa@exemple.ml",
+      "emailVerified": true,
+      "firstName": "Sinistres",
+      "lastName": "BOA",
+      "attributes": {
+        "institution": [
+          "BOA-ML"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JATIGI_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "gestionnaire-sinistres"
+      ]
     }
-  ]
+  ],
+  "sslRequired": "external"
 }

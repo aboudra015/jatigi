@@ -19,15 +19,66 @@ services:
       - key: NODE_ENV
         value: staging
       - key: AUTH_MODE
-        value: dev
-      - key: DEV_AUTH_TOKEN
-        sync: false
+        value: keycloak
+      # Adresse interne de Keycloak : clés et découverte OpenID sans passer par Internet.
+      - key: KEYCLOAK_HOSTPORT
+        fromService:
+          type: web
+          name: jatigi-keycloak
+          property: hostport
+      - key: KEYCLOAK_AUDIENCE
+        value: jatigi-api
       - key: IMPORT_MODE
         value: inline
       - key: IMPORT_DIR
         value: /data/imports
       - key: SEED_DEMO
         value: "true"
+
+  # Serveur d'identité. Partage l'instance PostgreSQL (schéma « keycloak », créé par la migration 007).
+  - type: web
+    name: jatigi-keycloak
+    runtime: docker
+    repo: https://github.com/aboudra015/jatigi
+    branch: main
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./infra/keycloak/Dockerfile
+    dockerContext: ./infra/keycloak
+    healthCheckPath: /realms/jatigi
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: KC_DB_URL_HOST
+        fromDatabase:
+          name: jatigi-db
+          property: host
+      - key: KC_DB_URL_PORT
+        fromDatabase:
+          name: jatigi-db
+          property: port
+      - key: KC_DB_URL_DATABASE
+        fromDatabase:
+          name: jatigi-db
+          property: database
+      - key: KC_DB_USERNAME
+        fromDatabase:
+          name: jatigi-db
+          property: user
+      - key: KC_DB_PASSWORD
+        fromDatabase:
+          name: jatigi-db
+          property: password
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        value: admin-jatigi
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      # Mot de passe commun des comptes de démo (admin.boa, agent.boa, conformite.boa, credit.boa, sinistres.boa).
+      - key: JATIGI_DEMO_PASSWORD
+        generateValue: true
+      # Adresse publique de l'interface (servie par jatigi-api) : seule redirection autorisée après connexion.
+      - key: JATIGI_WEB_URL
+        value: https://jatigi-api-nc5x.onrender.com
 
 databases:
   - name: jatigi-db
