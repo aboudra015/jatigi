@@ -5,8 +5,18 @@
 Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
 Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 
-Ce dépôt contient les **sprints 0 à 3**, soit le MVP de la feuille de route : socle technique, modèle client, connecteur
+Ce dépôt contient les **sprints 0 à 4** : le MVP de la feuille de route et le premier module V2 (crédit) : socle technique, modèle client, connecteur
 fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, réclamations, portefeuille et ventes.
+
+## Parcours crédit (sprint 4, premier module V2)
+
+- **Demande** préparée par le chargé depuis la fiche client : produit, montant, durée, taux indicatif, revenus et charges ;
+  mensualité et **taux d'endettement** calculés (sans seuil imposé : il relève de la politique de crédit).
+- **Dossier** : liste de pièces propre à chaque produit (point de départ à adapter), **consentement BIC** obligatoire,
+  chaque réception tracée ; la transmission est bloquée tant qu'il manque une pièce obligatoire ou le consentement.
+- **Décision** par un **analyste crédit** (nouveau rôle `analyste-credit`) qui n'a pas monté le dossier : règle des quatre yeux
+  vérifiée par l'API et par une contrainte en base. Un crédit accordé clôt l'opportunité liée.
+- **Envoi au SIB** : l'administrateur exporte les crédits accordés (fichier `;`) ; chaque dossier n'est exporté qu'une fois.
 
 ## Portefeuille et ventes (sprint 3)
 
@@ -39,6 +49,7 @@ fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, r
 | Conformité | conformité, admin | Dossiers KYC à traiter, export des réclamations |
 | Mon portefeuille | chargé de clientèle, admin | Actions à faire, clients confiés |
 | Ventes | tous (modification : chargé, admin) | Opportunités par étape, closes des 30 derniers jours |
+| Crédits | tous ; décision : analyste crédit ; export SIB : admin | Demandes par statut, dossier, capacité de remboursement, décision |
 
 L'interface (`apps/web`, React + Vite) est servie par l'API depuis la même image Docker : une seule adresse, pas de CORS.
 En développement : `cd apps/web && npm run dev` (port 5173, appels relayés vers l'API sur le port 3000).
@@ -77,6 +88,10 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 | PUT | `/api/v1/customers/:id/assignee` | admin |
 | POST / GET | `/api/v1/customers/:id/interactions` | chargé, admin (écriture) ; tous (lecture) |
 | GET | `/api/v1/agenda` ; POST `/api/v1/interactions/:id/done` | chargé, admin |
+| POST / GET | `/api/v1/loan-applications`, `/api/v1/loan-applications/:id` | chargé, admin (création) ; tous (lecture) |
+| POST | `/api/v1/loan-applications/:id/bic-consent`, `/documents/:kind/received`, `/submit`, `/withdraw` | chargé, admin |
+| POST | `/api/v1/loan-applications/:id/review`, `/decision` | analyste crédit |
+| POST | `/api/v1/loan-applications/sib-export` | admin |
 | POST / GET / PATCH | `/api/v1/opportunities`, `/api/v1/opportunities/:id`, `/api/v1/opportunities/summary` | chargé, admin (écriture) ; tous (lecture) |
 
 ## Connecteurs
@@ -138,10 +153,10 @@ curl -H "x-dev-token: $DEV_AUTH_TOKEN" -H "x-dev-user: demo" -H "x-dev-instituti
 
 ```bash
 cd apps/api
-npm test                       # 14 tests unitaires, sans dépendance
+npm test                       # 18 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 34 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm run test:e2e               # 39 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
 ```
 
 Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
@@ -158,7 +173,7 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 - Un import interrompu en cours de traitement reste au statut `RUNNING` ; la reprise automatique est à faire.
 - Import ligne par ligne : suffisant pour des milliers de lignes, à optimiser (lots) pour les gros arrêtés.
-- Modules V2 à venir : parcours crédit, polices et sinistres, campagnes, bancassurance, recouvrement.
+- Modules V2 à venir : recouvrement, campagnes, polices et sinistres, bancassurance.
 - Keycloak n'est pas déployé sur la démo Render : connexion par code d'accès en attendant.
 
 ## Arborescence

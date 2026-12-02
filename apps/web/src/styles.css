@@ -184,6 +184,14 @@ h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.6rem; }
 .stage-select { margin-top: 0.5rem; font-size: 0.875rem; }
 .stage-select select { padding: 0.3rem 0.5rem; }
 
+/* ---- Crédit (sprint 4) ---- */
+.checklist li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0 0.6rem 1.6rem; border-bottom: 1px solid var(--line); position: relative; }
+.checklist li:last-child { border-bottom: 0; }
+.checklist li::before { content: ''; position: absolute; left: 0; top: 0.95rem; width: 0.9rem; height: 0.9rem; border: 2px solid #9aa3b5; border-radius: 3px; }
+.checklist li.ok::before { background: var(--good); border-color: var(--good); }
+.checklist li.ok::after { content: ''; position: absolute; left: 0.3rem; top: 1.05rem; width: 0.3rem; height: 0.55rem; border: solid var(--white); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.checklist .secondary { flex-shrink: 0; }
+
 /* ---- Petits écrans ---- */
 @media (max-width: 52rem) {
   .shell { grid-template-columns: 1fr; }

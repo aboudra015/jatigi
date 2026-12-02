@@ -24,6 +24,7 @@ const KEY = 'jatigi.session';
 export const ROLE_LABELS: Record<string, string> = {
   'charge-clientele': 'Chargé de clientèle',
   conformite: 'Conformité',
+  'analyste-credit': 'Analyste crédit',
   'jatigi-admin': 'Administrateur',
 };
 

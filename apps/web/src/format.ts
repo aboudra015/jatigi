@@ -123,3 +123,36 @@ export const STAGE = {
 } as const;
 
 export const OPEN_STAGES = ['LEAD', 'QUALIFIED', 'PROPOSAL'] as const;
+
+export const LOAN_PRODUCT = {
+  CONSUMER: 'Crédit à la consommation',
+  SALARY_ADVANCE: 'Avance sur salaire',
+  SME: 'Crédit PME',
+  CAMPAIGN: 'Crédit de campagne',
+  MORTGAGE: 'Crédit immobilier',
+  OTHER: 'Autre crédit',
+} as const;
+
+export const LOAN_STATUS = {
+  DRAFT: { label: 'En préparation', tone: 'wait' },
+  SUBMITTED: { label: 'Transmise', tone: 'wait' },
+  IN_REVIEW: { label: 'En analyse', tone: 'wait' },
+  APPROVED: { label: 'Accordée', tone: 'good' },
+  REJECTED: { label: 'Refusée', tone: 'bad' },
+  WITHDRAWN: { label: 'Abandonnée', tone: 'muted' },
+  SENT_TO_SIB: { label: 'Envoyée au SIB', tone: 'good' },
+} as const;
+
+export const LOAN_EVENT = {
+  CREATED: 'Demande créée',
+  BIC_CONSENT: 'Consentement BIC recueilli',
+  DOCUMENT: 'Pièce reçue',
+  SUBMITTED: 'Transmise à l’analyse',
+  IN_REVIEW: 'Analyse commencée',
+  APPROVED: 'Crédit accordé',
+  REJECTED: 'Crédit refusé',
+  WITHDRAWN: 'Demande abandonnée',
+  SENT_TO_SIB: 'Envoyée au SIB pour mise en place',
+} as const;
+
+export const percent = (ratio: number) => `${(ratio * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;

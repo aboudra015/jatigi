@@ -27,6 +27,7 @@ export function Layout() {
             {hasRole(session, 'charge-clientele', 'jatigi-admin') && <NavLink to="/portefeuille">Mon portefeuille</NavLink>}
             <NavLink to="/clients">Clients</NavLink>
             <NavLink to="/ventes">Ventes</NavLink>
+            <NavLink to="/credits">Crédits</NavLink>
             <NavLink to="/reclamations">Réclamations</NavLink>
             {hasRole(session, 'jatigi-admin', 'conformite') && <NavLink to="/conformite">Conformité</NavLink>}
             {hasRole(session, 'jatigi-admin', 'conformite') && <NavLink to="/imports">Imports SIB</NavLink>}

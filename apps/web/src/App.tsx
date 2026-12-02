@@ -5,6 +5,8 @@ import { ComplaintDetail } from './pages/ComplaintDetail';
 import { Complaints } from './pages/Complaints';
 import { Compliance } from './pages/Compliance';
 import { Customers } from './pages/Customers';
+import { LoanDetail } from './pages/LoanDetail';
+import { Loans } from './pages/Loans';
 import { Pipeline } from './pages/Pipeline';
 import { Portfolio } from './pages/Portfolio';
 import { Imports } from './pages/Imports';
@@ -30,9 +32,11 @@ export function App() {
           </RequireSession>
         }
       >
-        <Route path="/" element={<Navigate to={hasRole(session, 'charge-clientele') ? '/portefeuille' : '/clients'} replace />} />
+        <Route path="/" element={<Navigate to={hasRole(session, 'charge-clientele') ? '/portefeuille' : hasRole(session, 'analyste-credit') ? '/credits' : '/clients'} replace />} />
         {hasRole(session, 'charge-clientele', 'jatigi-admin') && <Route path="/portefeuille" element={<Portfolio />} />}
         <Route path="/ventes" element={<Pipeline />} />
+        <Route path="/credits" element={<Loans />} />
+        <Route path="/credits/:id" element={<LoanDetail />} />
         <Route path="/clients" element={<Customers />} />
         <Route path="/clients/:id" element={<CustomerDetail />} />
         <Route path="/reclamations" element={<Complaints />} />

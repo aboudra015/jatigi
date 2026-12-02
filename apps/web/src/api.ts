@@ -166,3 +166,34 @@ export interface Connector {
   label: string;
   datasets: string[];
 }
+
+export type LoanStatus = 'DRAFT' | 'SUBMITTED' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SENT_TO_SIB';
+
+export interface LoanApplication {
+  id: string;
+  reference: string;
+  customer_id: string;
+  customer_name: string;
+  customer_ref: string;
+  product: 'CONSUMER' | 'SALARY_ADVANCE' | 'SME' | 'CAMPAIGN' | 'MORTGAGE' | 'OTHER';
+  amount: string;
+  currency: string;
+  duration_months: number;
+  annual_rate_pct: string | null;
+  purpose: string;
+  monthly_income: string | null;
+  existing_monthly_debt: string;
+  status: LoanStatus;
+  bic_consent_at: string | null;
+  bic_consent_by: string | null;
+  submitted_at: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  sent_to_sib_at: string | null;
+  created_by: string;
+  created_at: string;
+  documents?: { kind: string; label: string; required: boolean; received_at: string | null; received_by: string | null }[];
+  events?: { kind: string; text: string | null; actor: string; at: string }[];
+  analysis?: { installment: number; ratio: number } | null;
+}

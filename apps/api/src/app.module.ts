@@ -25,6 +25,8 @@ import { KycService } from './kyc/kyc.service';
 import { SettingsService } from './settings/settings.service';
 import { SalesController } from './sales/sales.controller';
 import { SalesService } from './sales/sales.service';
+import { CreditController } from './credit/credit.controller';
+import { CreditService } from './credit/credit.service';
 
 export interface AppModuleOptions {
   config?: AppConfig;
@@ -57,7 +59,7 @@ export class AppModule {
           ? [ServeStaticModule.forRoot({ rootPath: config.webDir, exclude: ['/api/{*path}', '/health'] })]
           : []),
       ],
-      controllers: [RootController, HealthController, CustomersController, ImportsController, KycController, ComplaintsController, SalesController],
+      controllers: [RootController, HealthController, CustomersController, ImportsController, KycController, ComplaintsController, SalesController, CreditController],
       providers: [
         ...coreProviders(config, options.jwks),
         TokenVerifier,
@@ -68,6 +70,7 @@ export class AppModule {
         KycService,
         ComplaintsService,
         SalesService,
+        CreditService,
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
     };

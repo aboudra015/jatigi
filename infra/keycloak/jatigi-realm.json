@@ -3,15 +3,31 @@
   "enabled": true,
   "displayName": "Jatigi",
   "internationalizationEnabled": true,
-  "supportedLocales": ["fr", "en"],
+  "supportedLocales": [
+    "fr",
+    "en"
+  ],
   "defaultLocale": "fr",
   "accessTokenLifespan": 900,
   "bruteForceProtected": true,
   "roles": {
     "realm": [
-      { "name": "jatigi-admin", "description": "Administrateur de l'institution : imports, paramétrage" },
-      { "name": "charge-clientele", "description": "Chargé de clientèle : consultation et suivi des clients" },
-      { "name": "conformite", "description": "Conformité et risques : KYC, LBC/FT, audit" }
+      {
+        "name": "jatigi-admin",
+        "description": "Administrateur de l'institution : imports, paramétrage"
+      },
+      {
+        "name": "charge-clientele",
+        "description": "Chargé de clientèle : consultation et suivi des clients"
+      },
+      {
+        "name": "conformite",
+        "description": "Conformité et risques : KYC, LBC/FT, audit"
+      },
+      {
+        "name": "analyste-credit",
+        "description": "Analyste crédit : analyse et décision des demandes (ne décide pas ses propres dossiers)"
+      }
     ]
   },
   "components": {
@@ -34,9 +50,15 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
-      "redirectUris": ["http://localhost:5173/*"],
-      "webOrigins": ["+"],
-      "attributes": { "pkce.code.challenge.method": "S256" },
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
       "protocolMappers": [
         {
           "name": "institution",
@@ -55,7 +77,10 @@
           "name": "audience-jatigi-api",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
-          "config": { "included.custom.audience": "jatigi-api", "access.token.claim": "true" }
+          "config": {
+            "included.custom.audience": "jatigi-api",
+            "access.token.claim": "true"
+          }
         }
       ]
     }
@@ -68,9 +93,21 @@
       "emailVerified": true,
       "firstName": "Admin",
       "lastName": "BOA",
-      "attributes": { "institution": ["BOA-ML"] },
-      "credentials": [{ "type": "password", "value": "Demo-Jatigi-2026", "temporary": false }],
-      "realmRoles": ["jatigi-admin"]
+      "attributes": {
+        "institution": [
+          "BOA-ML"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-Jatigi-2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "jatigi-admin"
+      ]
     },
     {
       "username": "agent.boa",
@@ -79,9 +116,21 @@
       "emailVerified": true,
       "firstName": "Agent",
       "lastName": "BOA",
-      "attributes": { "institution": ["BOA-ML"] },
-      "credentials": [{ "type": "password", "value": "Demo-Jatigi-2026", "temporary": false }],
-      "realmRoles": ["charge-clientele"]
+      "attributes": {
+        "institution": [
+          "BOA-ML"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-Jatigi-2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "charge-clientele"
+      ]
     }
   ]
 }

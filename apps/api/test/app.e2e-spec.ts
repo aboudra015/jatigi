@@ -411,3 +411,76 @@ describe('sprint 3 — portefeuille et ventes', () => {
     expect((await call('patch', `/opportunities/${oppId}`, 'charge-clientele', { amount: 1 }, 'AUTRE-ML')).status).toBe(404);
   });
 });
+
+describe('sprint 4 — parcours crédit', () => {
+  let customerId: string;
+  let loanId: string;
+  const call = async (method: 'post' | 'get', path: string, role: string, body?: object, institution = 'BOA-ML', user?: string) => {
+    const t = await new SignJWT({ institution, preferred_username: user ?? `user-${role}`, realm_access: { roles: [role] } })
+      .setProtectedHeader({ alg: 'RS256', kid: 'test' }).setSubject('u').setIssuer(ISSUER).setAudience(AUDIENCE).setExpirationTime('5m').sign(privateKey);
+    const r = request(app.getHttpServer())[method](`/api/v1${path}`).set('Authorization', `Bearer ${t}`);
+    return body ? r.send(body) : r;
+  };
+
+  beforeAll(async () => {
+    customerId = (await call('get', '/customers?q=traor', 'charge-clientele')).body.items[0].id;
+  });
+
+  it('crée une demande avec la liste des pièces du produit et le taux d’endettement', async () => {
+    const res = await call('post', '/loan-applications', 'charge-clientele', {
+      customerId, product: 'CONSUMER', amount: 1200000, durationMonths: 12, annualRatePct: 12,
+      purpose: 'Équipement de la maison', monthlyIncome: 400000, existingMonthlyDebt: 20000,
+    });
+    expect(res.status).toBe(201);
+    loanId = res.body.id;
+    expect(res.body.reference).toMatch(/^CRD-\d{4}-\d{6}$/);
+    expect(res.body.documents.map((d: { kind: string }) => d.kind).sort()).toEqual(['EMPLOYER', 'ID', 'INCOME', 'INSURANCE']);
+    expect(res.body.analysis.installment).toBeCloseTo(106618.55, 1);
+    expect(res.body.analysis.ratio).toBeCloseTo(0.3165, 3);
+  });
+
+  it('refuse la transmission sans consentement BIC puis sans les pièces obligatoires', async () => {
+    let res = await call('post', `/loan-applications/${loanId}/submit`, 'charge-clientele');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/consentement/);
+    await call('post', `/loan-applications/${loanId}/bic-consent`, 'charge-clientele');
+    await call('post', `/loan-applications/${loanId}/documents/ID/received`, 'charge-clientele');
+    res = await call('post', `/loan-applications/${loanId}/submit`, 'charge-clientele');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/Pièces manquantes/);
+    expect(res.body.message).not.toMatch(/décès/); // l'assurance est facultative pour ce produit
+    await call('post', `/loan-applications/${loanId}/documents/INCOME/received`, 'charge-clientele');
+    await call('post', `/loan-applications/${loanId}/documents/EMPLOYER/received`, 'charge-clientele');
+    res = await call('post', `/loan-applications/${loanId}/submit`, 'charge-clientele');
+    expect(res.body.status).toBe('SUBMITTED');
+  });
+
+  it('applique la règle des quatre yeux à la décision', async () => {
+    expect((await call('post', `/loan-applications/${loanId}/decision`, 'charge-clientele', { decision: 'APPROVED', note: 'x' })).status).toBe(403);
+    await call('post', `/loan-applications/${loanId}/review`, 'analyste-credit');
+    // Un analyste qui aurait monté le dossier ne peut pas le décider.
+    const self = await call('post', `/loan-applications/${loanId}/decision`, 'analyste-credit', { decision: 'APPROVED', note: 'ok' }, 'BOA-ML', 'user-charge-clientele');
+    expect(self.status).toBe(403);
+    const ok = await call('post', `/loan-applications/${loanId}/decision`, 'analyste-credit', { decision: 'APPROVED', note: 'Endettement 32 %, revenus stables.' });
+    expect(ok.body).toMatchObject({ status: 'APPROVED', decided_by: 'user-analyste-credit' });
+    expect(ok.body.events.map((e: { kind: string }) => e.kind)).toEqual([
+      'CREATED', 'BIC_CONSENT', 'DOCUMENT', 'DOCUMENT', 'DOCUMENT', 'SUBMITTED', 'IN_REVIEW', 'APPROVED',
+    ]);
+  });
+
+  it('exporte une seule fois les crédits accordés vers le SIB', async () => {
+    const first = await call('post', '/loan-applications/sib-export', 'jatigi-admin');
+    expect(first.status).toBe(200);
+    expect(first.headers['x-jatigi-count']).toBe('1');
+    expect(first.text).toMatch(/^REFERENCE;CLI_NUM;PRODUIT/);
+    expect(first.text).toMatch(/;0010001;CONSUMER;1200000\.00;XOF;12;12\.00;/);
+    const second = await call('post', '/loan-applications/sib-export', 'jatigi-admin');
+    expect(second.headers['x-jatigi-count']).toBe('0');
+    expect((await call('get', `/loan-applications/${loanId}`, 'conformite')).body.status).toBe('SENT_TO_SIB');
+  });
+
+  it('isole les demandes entre institutions', async () => {
+    expect((await call('get', `/loan-applications/${loanId}`, 'analyste-credit', undefined, 'AUTRE-ML')).status).toBe(404);
+    expect((await call('get', '/loan-applications?filter=all', 'analyste-credit', undefined, 'AUTRE-ML')).body).toEqual([]);
+  });
+});
