@@ -44,7 +44,51 @@ export interface Customer {
   segment: string | null;
   kyc_status: 'PENDING' | 'VALID' | 'EXPIRED';
   risk_level: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+  pep: boolean;
+  kyc_reviewed_at: string | null;
+  kyc_next_review_on: string | null;
   source_updated_at: string | null;
+}
+
+export interface KycReview {
+  id: string;
+  decision: 'VALID' | 'PENDING' | 'EXPIRED';
+  risk_level: 'LOW' | 'MEDIUM' | 'HIGH';
+  pep: boolean;
+  notes: string;
+  next_review_on: string;
+  reviewed_by: string;
+  created_at: string;
+}
+
+export interface WorklistItem extends Pick<Customer, 'id' | 'external_ref' | 'kind' | 'first_name' | 'last_name' | 'company_name' | 'kyc_status' | 'risk_level' | 'pep' | 'kyc_next_review_on' | 'kyc_reviewed_at'> {
+  reason: 'EXPIRED' | 'OVERDUE' | 'PENDING' | 'NEVER_REVIEWED' | 'DUE_SOON';
+}
+
+export type ComplaintStatus = 'NEW' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REJECTED';
+
+export interface Complaint {
+  id: string;
+  reference: string;
+  customer_id: string;
+  customer_name: string;
+  customer_ref: string;
+  channel: string;
+  category: string;
+  subject: string;
+  description: string;
+  status: ComplaintStatus;
+  assigned_to: string | null;
+  received_at: string;
+  ack_due_at: string;
+  response_due_at: string;
+  acknowledged_at: string | null;
+  closed_at: string | null;
+  resolution: string | null;
+  created_by: string;
+  ack_overdue: boolean;
+  response_overdue: boolean;
+  events?: { kind: string; text: string | null; actor: string; at: string }[];
 }
 
 export interface Account {

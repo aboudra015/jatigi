@@ -6,7 +6,8 @@ import { DbService } from '../db/db.service';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CUSTOMER_COLUMNS = `id, external_ref, kind, first_name, last_name, company_name, birth_date::text AS birth_date,
-  phone, email, branch_code, segment, kyc_status, risk_level, source_updated_at, updated_at`;
+  phone, email, branch_code, segment, kyc_status, risk_level, pep, kyc_reviewed_at,
+  kyc_next_review_on::text AS kyc_next_review_on, source_updated_at, updated_at`;
 
 export interface CustomerSearch {
   q?: string;

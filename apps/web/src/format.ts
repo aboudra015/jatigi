@@ -58,3 +58,46 @@ export const IMPORT_STATUS = {
 } as const;
 
 export const DATASET = { customers: 'Clients', accounts: 'Comptes' } as const;
+
+export const KYC_REASON = {
+  EXPIRED: 'Dossier expiré',
+  OVERDUE: 'Revue en retard',
+  PENDING: 'Dossier à compléter',
+  NEVER_REVIEWED: 'PPE ou risque élevé jamais revu',
+  DUE_SOON: 'Revue dans moins de 30 jours',
+} as const;
+
+export const CHANNEL = { AGENCY: 'Agence', PHONE: 'Téléphone', EMAIL: 'E-mail', WHATSAPP: 'WhatsApp', MAIL: 'Courrier', OTHER: 'Autre' } as const;
+
+export const CATEGORY = {
+  FEES: 'Frais et commissions',
+  TRANSACTION: 'Opération',
+  CREDIT: 'Crédit',
+  CARD: 'Carte',
+  MOBILE: 'Banque mobile',
+  SERVICE: 'Accueil et service',
+  OTHER: 'Autre',
+} as const;
+
+export const COMPLAINT_STATUS = {
+  NEW: { label: 'Reçue', tone: 'wait' },
+  ACKNOWLEDGED: { label: 'Accusé envoyé', tone: 'wait' },
+  RESOLVED: { label: 'Résolue', tone: 'good' },
+  REJECTED: { label: 'Non fondée', tone: 'muted' },
+} as const;
+
+export const EVENT = {
+  CREATED: 'Réclamation enregistrée',
+  ACKNOWLEDGED: 'Accusé de réception envoyé',
+  NOTE: 'Note',
+  ASSIGNED: 'Confiée à',
+  RESOLVED: 'Résolue',
+  REJECTED: 'Jugée non fondée',
+} as const;
+
+/** « dans 3 jours », « aujourd’hui », « il y a 2 jours » */
+export function relativeDays(iso: string): string {
+  const days = Math.round((+new Date(iso) - Date.now()) / 864e5);
+  if (days === 0) return 'aujourd’hui';
+  return days > 0 ? `dans ${days} jour${days > 1 ? 's' : ''}` : `il y a ${-days} jour${days < -1 ? 's' : ''}`;
+}

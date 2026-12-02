@@ -235,3 +235,114 @@ describe('consultation et isolation entre institutions', () => {
     }
   });
 });
+
+describe('sprint 2 — revues KYC/LBC-FT', () => {
+  let traoreId: string;
+  const post = async (path: string, role: string, body: object, institution = 'BOA-ML') =>
+    request(app.getHttpServer()).post(`/api/v1${path}`).set('Authorization', await as(institution, role)).send(body);
+  const get = async (path: string, role: string, institution = 'BOA-ML') =>
+    request(app.getHttpServer()).get(`/api/v1${path}`).set('Authorization', await as(institution, role));
+
+  beforeAll(async () => {
+    traoreId = (await get('/customers?q=traor', 'charge-clientele')).body.items[0].id;
+  });
+
+  it('réserve la revue KYC à la conformité', async () => {
+    const res = await post(`/customers/${traoreId}/kyc-reviews`, 'charge-clientele', { decision: 'VALID', riskLevel: 'LOW', pep: false, notes: 'x' });
+    expect(res.status).toBe(403);
+  });
+
+  it('refuse une revue incomplète en nommant le champ', async () => {
+    const res = await post(`/customers/${traoreId}/kyc-reviews`, 'conformite', { decision: 'VALID', riskLevel: 'LOW', pep: false });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/notes/);
+  });
+
+  it('enregistre une revue : une PPE est revue au bout de 12 mois même en risque faible', async () => {
+    const res = await post(`/customers/${traoreId}/kyc-reviews`, 'conformite', {
+      decision: 'VALID', riskLevel: 'LOW', pep: true, notes: 'Pièces vérifiées en agence, conjointe d’un élu local.',
+    });
+    expect(res.status).toBe(201);
+    const expected = new Date();
+    expected.setMonth(expected.getMonth() + 12);
+    expect(res.body.next_review_on.slice(0, 7)).toBe(expected.toISOString().slice(0, 7));
+    const fiche = (await get(`/customers/${traoreId}`, 'charge-clientele')).body;
+    expect(fiche).toMatchObject({ kyc_status: 'VALID', risk_level: 'LOW', pep: true });
+    expect((await get(`/customers/${traoreId}/kyc-reviews`, 'charge-clientele')).body).toHaveLength(1);
+  });
+
+  it('ne laisse plus le SIB écraser un statut KYC revu', async () => {
+    const older = readFileSync(join(samples, CLIENTS)).toString('latin1')
+      .replace('aminata.traore@exemple.ml;AG01;PART;V', 'aminata.traore@exemple.ml;AG01;PART;E');
+    await upload(await as('BOA-ML', 'jatigi-admin'), 'amplitude-exemple', 'customers', 'CLIENTS_20261203.csv', Buffer.from(older, 'latin1'));
+    expect((await get(`/customers/${traoreId}`, 'charge-clientele')).body.kyc_status).toBe('VALID');
+  });
+
+  it('liste en priorité les dossiers expirés, puis ceux à compléter', async () => {
+    const res = await get('/kyc/worklist', 'conformite');
+    expect(res.status).toBe(200);
+    const refs = res.body.map((r: { external_ref: string }) => r.external_ref);
+    expect(refs).not.toContain('0010001'); // revue faite, échéance dans 12 mois
+    expect(res.body.map((r: { reason: string }) => r.reason)).toEqual(expect.arrayContaining(['PENDING']));
+  });
+});
+
+describe('sprint 2 — réclamations', () => {
+  let customerId: string;
+  let complaintId: string;
+  const post = async (path: string, role: string, body: object = {}, institution = 'BOA-ML') =>
+    request(app.getHttpServer()).post(`/api/v1${path}`).set('Authorization', await as(institution, role)).send(body);
+  const get = async (path: string, role: string, institution = 'BOA-ML') =>
+    request(app.getHttpServer()).get(`/api/v1${path}`).set('Authorization', await as(institution, role));
+
+  beforeAll(async () => {
+    customerId = (await get('/customers?q=sahel', 'charge-clientele')).body.items[0].id;
+  });
+
+  it('enregistre une réclamation avec une référence et des échéances', async () => {
+    const res = await post('/complaints', 'charge-clientele', {
+      customerId, channel: 'AGENCY', category: 'FEES', subject: 'Frais de tenue de compte prélevés deux fois',
+      description: 'Le client constate deux prélèvements de frais sur le relevé de novembre.',
+    });
+    expect(res.status).toBe(201);
+    complaintId = res.body.id;
+    expect(res.body.reference).toMatch(/^REC-\d{4}-\d{6}$/);
+    expect(res.body).toMatchObject({ status: 'NEW', customer_name: 'Sahel Négoce SARL', ack_overdue: false });
+    const ackDays = (+new Date(res.body.ack_due_at) - +new Date(res.body.received_at)) / 864e5;
+    expect(Math.round(ackDays)).toBe(2);
+    expect(res.body.events.map((e: { kind: string }) => e.kind)).toEqual(['CREATED']);
+  });
+
+  it('suit le cycle accusé de réception, note puis résolution', async () => {
+    expect((await post(`/complaints/${complaintId}/acknowledge`, 'charge-clientele')).body.status).toBe('ACKNOWLEDGED');
+    await post(`/complaints/${complaintId}/notes`, 'charge-clientele', { text: 'Vérification faite avec le back-office.' });
+    const closed = await post(`/complaints/${complaintId}/close`, 'charge-clientele', { outcome: 'RESOLVED', resolution: 'Frais en double remboursés le 2 décembre.' });
+    expect(closed.body.status).toBe('RESOLVED');
+    expect(closed.body.events.map((e: { kind: string }) => e.kind)).toEqual(['CREATED', 'ACKNOWLEDGED', 'NOTE', 'RESOLVED']);
+  });
+
+  it('refuse d’accuser réception d’une réclamation déjà close', async () => {
+    const res = await post(`/complaints/${complaintId}/acknowledge`, 'charge-clientele');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/Résolue/);
+  });
+
+  it('isole les réclamations entre institutions', async () => {
+    expect((await get(`/complaints/${complaintId}`, 'charge-clientele', 'AUTRE-ML')).status).toBe(404);
+    expect((await get('/complaints?filter=all', 'charge-clientele', 'AUTRE-ML')).body).toEqual([]);
+    expect((await post('/complaints', 'charge-clientele', {
+      customerId, channel: 'PHONE', category: 'OTHER', subject: 'x', description: 'y',
+    }, 'AUTRE-ML')).status).toBe(400);
+  });
+
+  it('exporte la période en CSV lisible par Excel', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const res = await get(`/complaints/export.csv?from=${today}&to=${today}`, 'conformite');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    const lines = res.text.replace(/^﻿/, '').trim().split('\r\n');
+    expect(lines[0]).toMatch(/^Référence;Reçue le;Client/);
+    expect(lines[1]).toMatch(/;Sahel Négoce SARL;0010003;Agence;Frais et commissions;.*;Résolue;.*;oui;.*;oui;/);
+    expect((await get(`/complaints/export.csv?from=${today}&to=${today}`, 'charge-clientele')).status).toBe(403);
+  });
+});

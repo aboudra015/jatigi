@@ -108,7 +108,10 @@ function checkCustomer(v: MappedRow): string | undefined {
   return undefined;
 }
 
-/** Ne remplace jamais une donnée plus récente par une donnée d'un arrêté plus ancien. */
+/**
+ * Ne remplace jamais une donnée plus récente par une donnée d'un arrêté plus ancien.
+ * Le statut KYC d'un client déjà revu par la conformité dans Jatigi n'est plus repris du SIB.
+ */
 async function upsertCustomer(c: PoolClient, institutionId: string, v: MappedRow, sourceTime: Date) {
   await c.query(
     `INSERT INTO customers (institution_id, external_ref, kind, first_name, last_name, company_name, birth_date,
@@ -118,7 +121,8 @@ async function upsertCustomer(c: PoolClient, institutionId: string, v: MappedRow
        kind = EXCLUDED.kind, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name,
        company_name = EXCLUDED.company_name, birth_date = EXCLUDED.birth_date, phone = EXCLUDED.phone,
        email = EXCLUDED.email, branch_code = EXCLUDED.branch_code, segment = EXCLUDED.segment,
-       kyc_status = EXCLUDED.kyc_status, source_updated_at = EXCLUDED.source_updated_at, updated_at = now()
+       kyc_status = CASE WHEN customers.kyc_reviewed_at IS NULL THEN EXCLUDED.kyc_status ELSE customers.kyc_status END,
+       source_updated_at = EXCLUDED.source_updated_at, updated_at = now()
      WHERE customers.source_updated_at IS NULL OR customers.source_updated_at <= EXCLUDED.source_updated_at`,
     [institutionId, v.external_ref, v.kind, v.first_name, v.last_name, v.company_name, v.birth_date,
       v.phone, v.email, v.branch_code, v.segment, v.kyc_status, sourceTime],

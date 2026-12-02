@@ -1,6 +1,9 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './Layout';
 import { CustomerDetail } from './pages/CustomerDetail';
+import { ComplaintDetail } from './pages/ComplaintDetail';
+import { Complaints } from './pages/Complaints';
+import { Compliance } from './pages/Compliance';
 import { Customers } from './pages/Customers';
 import { Imports } from './pages/Imports';
 import { Login, LoginCallback } from './pages/Login';
@@ -28,6 +31,9 @@ export function App() {
         <Route path="/" element={<Navigate to="/clients" replace />} />
         <Route path="/clients" element={<Customers />} />
         <Route path="/clients/:id" element={<CustomerDetail />} />
+        <Route path="/reclamations" element={<Complaints />} />
+        <Route path="/reclamations/:id" element={<ComplaintDetail />} />
+        {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/conformite" element={<Compliance />} />}
         {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/imports" element={<Imports />} />}
         <Route path="*" element={<Navigate to="/clients" replace />} />
       </Route>

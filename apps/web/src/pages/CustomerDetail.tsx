@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Account, api, ApiError, Customer } from '../api';
-import { ACCOUNT_STATUS, customerName, day, KYC, money, phone, RISK } from '../format';
+import { Account, api, ApiError, Complaint, Customer } from '../api';
+import { ACCOUNT_STATUS, COMPLAINT_STATUS, customerName, day, KYC, money, phone, RISK } from '../format';
+import { ComplaintForm } from './ComplaintForm';
+import { KycPanel } from './KycPanel';
 
 type Detail = Customer & { accounts: Account[] };
 
@@ -9,12 +11,17 @@ export function CustomerDetail() {
   const { id } = useParams();
   const [c, setC] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [newComplaint, setNewComplaint] = useState(false);
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     api<Detail>(`/customers/${id}`).then(setC, (e: ApiError) =>
       setError(e.status === 404 ? 'Ce client n’existe pas dans votre institution.' : e.message),
     );
-  }, [id]);
+    api<Complaint[]>(`/complaints?filter=all&customerId=${id}`).then(setComplaints, () => setComplaints([]));
+  }, [id, version]);
 
   if (error)
     return (
@@ -49,10 +56,16 @@ export function CustomerDetail() {
       </header>
 
       <section className="figure" aria-label="Encours">
-        <p className="figure-value">{money(xof)}</p>
-        <p className="figure-label">
-          d’encours sur {liveXof.length} compte{liveXof.length > 1 ? 's actifs' : ' actif'} en francs CFA
-        </p>
+        {liveXof.length > 0 ? (
+          <>
+            <p className="figure-value">{money(xof)}</p>
+            <p className="figure-label">
+              d’encours sur {liveXof.length} compte{liveXof.length > 1 ? 's actifs' : ' actif'} en francs CFA
+            </p>
+          </>
+        ) : (
+          <p className="figure-label">Aucun compte actif en francs CFA.</p>
+        )}
       </section>
 
       <div className="columns">
@@ -110,6 +123,42 @@ export function CustomerDetail() {
                 </tbody>
               </table>
             </div>
+          )}
+        </section>
+      </div>
+      <div className="columns even">
+        <KycPanel customer={c} onReviewed={reload} />
+
+        <section aria-labelledby="recl" className="panel">
+          <div className="panel-head">
+            <h2 id="recl">Réclamations</h2>
+            {!newComplaint && (
+              <button type="button" className="secondary" onClick={() => setNewComplaint(true)}>
+                Nouvelle réclamation
+              </button>
+            )}
+          </div>
+          {newComplaint && (
+            <ComplaintForm
+              customerId={c.id}
+              onCancel={() => setNewComplaint(false)}
+              onCreated={() => {
+                setNewComplaint(false);
+                reload();
+              }}
+            />
+          )}
+          {complaints.length === 0 && !newComplaint && <p className="muted">Aucune réclamation de ce client.</p>}
+          {complaints.length > 0 && (
+            <ul className="plain-list">
+              {complaints.map((r) => (
+                <li key={r.id}>
+                  <Link to={`/reclamations/${r.id}`}>{r.subject}</Link>{' '}
+                  <span className={`tag tag-${COMPLAINT_STATUS[r.status].tone}`}>{COMPLAINT_STATUS[r.status].label}</span>
+                  <span className="sub">{r.reference}, reçue le {day(r.received_at)}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       </div>
