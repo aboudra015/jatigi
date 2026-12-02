@@ -27,6 +27,10 @@
       {
         "name": "analyste-credit",
         "description": "Analyste crédit : analyse et décision des demandes (ne décide pas ses propres dossiers)"
+      },
+      {
+        "name": "gestionnaire-sinistres",
+        "description": "Gestionnaire sinistres : instruction, décision et règlement des sinistres"
       }
     ]
   },

@@ -5,8 +5,21 @@
 Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
 Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 
-Ce dépôt contient les **sprints 0 à 5** : le MVP de la feuille de route et les modules V2 crédit, recouvrement et campagnes : socle technique, modèle client, connecteur
+Ce dépôt contient les **sprints 0 à 6** : le MVP de la feuille de route et les modules V2 crédit, recouvrement, campagnes, assurance et bancassurance : socle technique, modèle client, connecteur
 fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, réclamations, portefeuille et ventes.
+
+## Assurance et bancassurance (sprint 6)
+
+- **Intermédiaires** (administrateur) : agents généraux, courtiers, guichets bancaires, vente directe, avec taux de commission.
+  Pour chacun : polices en vigueur, primes ramenées à l'année et commission estimée.
+- **Polices** souscrites depuis la fiche client (auto, santé, habitation, épargne-retraite, voyage…), numéro généré
+  `POL-AAAA-NNNNNN` ou repris de l'assureur. Vues : renouvellements à 60 jours (et polices échues), primes à encaisser
+  ou impayées, polices en vigueur. Renouvellement, suivi des primes, résiliation motivée (administrateur).
+- **Sinistres** : déclaration contrôlée (police en vigueur, date dans la période de garantie), numéro `SIN-AAAA-NNNNNN`,
+  instruction, décision motivée et règlement par le nouveau rôle **gestionnaire sinistres** ; chaque étape est historisée
+  et les décisions sont journalisées dans l'audit.
+- **Bancassurance** : liste des crédits accordés sans assurance emprunteur, et souscription depuis la page du crédit :
+  capital assuré = montant prêté, durée = durée du prêt, une seule assurance emprunteur par crédit.
 
 ## Recouvrement amiable et campagnes (sprint 5)
 
@@ -109,6 +122,12 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 | POST | `/api/v1/collections/:id/actions`, `/escalate` | chargé, admin |
 | PUT | `/api/v1/customers/:id/marketing-consent` | chargé, admin |
 | POST / GET | `/api/v1/campaigns`, `/preview`, `/:id/launch`, `/:id/recipients.csv` | admin (conformité en lecture) |
+| GET / POST | `/api/v1/intermediaries` | tous (lecture) ; admin (création) |
+| POST / GET | `/api/v1/policies?filter=active\|renewals\|premiums\|all&customerId=`, `/api/v1/policies/:id` | chargé, admin (écriture) ; tous (lecture) |
+| POST | `/api/v1/policies/:id/renew`, `/premium-status` ; `/cancel` (admin) | chargé, admin |
+| POST | `/api/v1/loan-applications/:id/insurance` ; GET `/api/v1/bancassurance/opportunities` | chargé, admin |
+| POST / GET | `/api/v1/claims?filter=open\|closed\|all`, `/api/v1/claims/:id`, `/notes` | chargé, admin, gestionnaire sinistres |
+| POST | `/api/v1/claims/:id/review`, `/decision`, `/settle` | gestionnaire sinistres |
 | POST / GET / PATCH | `/api/v1/opportunities`, `/api/v1/opportunities/:id`, `/api/v1/opportunities/summary` | chargé, admin (écriture) ; tous (lecture) |
 
 ## Connecteurs
@@ -170,10 +189,10 @@ curl -H "x-dev-token: $DEV_AUTH_TOKEN" -H "x-dev-user: demo" -H "x-dev-instituti
 
 ```bash
 cd apps/api
-npm test                       # 20 tests unitaires, sans dépendance
+npm test                       # 22 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 46 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm run test:e2e               # 52 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
 ```
 
 Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
@@ -190,7 +209,9 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 - Un import interrompu en cours de traitement reste au statut `RUNNING` ; la reprise automatique est à faire.
 - Import ligne par ligne : suffisant pour des milliers de lignes, à optimiser (lots) pour les gros arrêtés.
-- Modules V2 à venir : polices et sinistres, intermédiaires, bancassurance. Envoi direct des campagnes (connecteur de passerelle) à brancher.
+- Envoi direct des campagnes (connecteur de passerelle) à brancher.
+- Assurance : les polices et primes sont saisies dans Jatigi ; l'import depuis le système de gestion de l'assureur
+  (connecteur fichier `policies`) et le calcul des commissions réelles par encaissement restent à faire.
 - Keycloak n'est pas déployé sur la démo Render : connexion par code d'accès en attendant.
 
 ## Arborescence

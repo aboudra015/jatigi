@@ -25,6 +25,7 @@ export const ROLE_LABELS: Record<string, string> = {
   'charge-clientele': 'Chargé de clientèle',
   conformite: 'Conformité',
   'analyste-credit': 'Analyste crédit',
+  'gestionnaire-sinistres': 'Gestionnaire sinistres',
   'jatigi-admin': 'Administrateur',
 };
 

@@ -6,6 +6,7 @@ export const Role = {
   Agent: 'charge-clientele',
   Compliance: 'conformite',
   Credit: 'analyste-credit',
+  Claims: 'gestionnaire-sinistres',
 } as const;
 export type RoleName = (typeof Role)[keyof typeof Role];
 

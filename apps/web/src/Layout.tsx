@@ -28,6 +28,8 @@ export function Layout() {
             <NavLink to="/clients">Clients</NavLink>
             <NavLink to="/ventes">Ventes</NavLink>
             <NavLink to="/credits">Crédits</NavLink>
+            <NavLink to="/assurance">Assurance</NavLink>
+            <NavLink to="/sinistres">Sinistres</NavLink>
             {hasRole(session, 'charge-clientele', 'conformite', 'jatigi-admin') && <NavLink to="/recouvrement">Recouvrement</NavLink>}
             {hasRole(session, 'jatigi-admin', 'conformite') && <NavLink to="/campagnes">Campagnes</NavLink>}
             <NavLink to="/reclamations">Réclamations</NavLink>

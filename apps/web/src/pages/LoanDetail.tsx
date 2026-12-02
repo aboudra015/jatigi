@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, LoanApplication } from '../api';
 import { day, LOAN_EVENT, LOAN_PRODUCT, LOAN_STATUS, moment, money, percent } from '../format';
 import { hasRole, loadSession } from '../session';
+import { LoanInsurance } from './LoanInsurance';
 
 export function LoanDetail() {
   const { id } = useParams();
@@ -130,6 +131,8 @@ export function LoanDetail() {
         {mode === 'decide' && <DecisionForm onCancel={() => setMode(null)} onSubmit={(decision, note) => act('decision', { decision, note })} />}
         {mode === 'withdraw' && <WithdrawForm onCancel={() => setMode(null)} onSubmit={(reason) => act('withdraw', { reason })} />}
       </section>
+
+      <LoanInsurance loan={l} />
 
       <section aria-labelledby="hist-credit">
         <h2 id="hist-credit">Historique</h2>

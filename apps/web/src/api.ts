@@ -236,3 +236,70 @@ export interface Campaign {
   created_at: string;
   launched_at: string | null;
 }
+
+export interface Intermediary {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'GENERAL_AGENT' | 'BROKER' | 'BANK' | 'DIRECT';
+  phone: string | null;
+  email: string | null;
+  commission_rate_pct: string;
+  active: boolean;
+  policies: number;
+  annual_premiums: string;
+  estimated_commission: string;
+}
+
+export interface Claim {
+  id: string;
+  reference: string;
+  policy_id: string;
+  policy_number: string;
+  product: Policy['product'];
+  customer_id: string;
+  customer_name: string;
+  occurred_on: string;
+  declared_at: string;
+  description: string;
+  estimated_amount: string | null;
+  status: 'DECLARED' | 'UNDER_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'SETTLED';
+  decided_by: string | null;
+  settled_amount: string | null;
+  settled_at: string | null;
+  created_by: string;
+  age_days: number;
+  events?: { kind: string; text: string | null; actor: string; at: string }[];
+}
+
+export interface Policy {
+  id: string;
+  policy_number: string;
+  customer_id: string;
+  customer_name: string;
+  product: 'AUTO' | 'HEALTH' | 'HOME' | 'LIFE_SAVINGS' | 'LOAN_INSURANCE' | 'TRAVEL' | 'OTHER';
+  intermediary_id: string | null;
+  intermediary_name: string | null;
+  loan_application_id: string | null;
+  start_date: string;
+  end_date: string;
+  premium_amount: string;
+  premium_frequency: 'SINGLE' | 'ANNUAL' | 'SEMIANNUAL' | 'QUARTERLY' | 'MONTHLY';
+  premium_status: 'UP_TO_DATE' | 'DUE' | 'UNPAID';
+  insured_amount: string | null;
+  currency: string;
+  status: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
+  days_to_end: number;
+  claims?: Claim[];
+}
+
+export interface BancassuranceOpportunity {
+  id: string;
+  reference: string;
+  customer_id: string;
+  customer_name: string;
+  product: LoanApplication['product'];
+  amount: string;
+  currency: string;
+  duration_months: number;
+}

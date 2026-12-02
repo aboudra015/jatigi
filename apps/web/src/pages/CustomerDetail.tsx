@@ -6,6 +6,7 @@ import { hasRole, loadSession } from '../session';
 import { ComplaintForm } from './ComplaintForm';
 import { KycPanel } from './KycPanel';
 import { LoansPanel } from './LoansPanel';
+import { PoliciesPanel } from './PoliciesPanel';
 import { SalesPanel } from './SalesPanel';
 
 type Detail = Customer & { accounts: Account[] };
@@ -201,6 +202,7 @@ export function CustomerDetail() {
       </div>
       <SalesPanel customer={c} onChanged={reload} />
       <LoansPanel customerId={c.id} />
+      <PoliciesPanel customerId={c.id} />
       <p className="muted small">Votre consultation de cette fiche est enregistrée dans le journal d’audit.</p>
     </>
   );

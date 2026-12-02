@@ -567,3 +567,77 @@ describe('sprint 5 — campagnes', () => {
     expect(csv).toBe('destinataire;message\r\n+22376123456;Bonjour Aminata, ouvrez votre plan épargne Tabaski en agence.\r\n');
   });
 });
+
+describe('sprint 6 — assurance et bancassurance', () => {
+  const call = async (method: 'post' | 'get', path: string, role: string, body?: object, institution = 'BOA-ML') => {
+    const r = request(app.getHttpServer())[method](`/api/v1${path}`).set('Authorization', await as(institution, role));
+    return body ? r.send(body) : r;
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  const inDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  let bankId: string;
+  let agentId: string;
+  let policyId: string;
+  let claimId: string;
+
+  it('crée les intermédiaires et refuse un code en double', async () => {
+    bankId = (await call('post', '/intermediaries', 'jatigi-admin', { code: 'boa-guichet', name: 'Guichets BOA-Mali', kind: 'BANK', commissionRatePct: 10 })).body.id;
+    agentId = (await call('post', '/intermediaries', 'jatigi-admin', { code: 'AG-KAYES', name: 'Agence générale de Kayes', kind: 'GENERAL_AGENT', commissionRatePct: 15 })).body.id;
+    expect((await call('post', '/intermediaries', 'jatigi-admin', { code: 'BOA-GUICHET', name: 'x', kind: 'BANK' })).status).toBe(409);
+    expect((await call('post', '/intermediaries', 'charge-clientele', { code: 'X', name: 'x', kind: 'BANK' })).status).toBe(403);
+  });
+
+  it('souscrit une police et la classe dans les renouvellements à moins de 60 jours', async () => {
+    const coulibalyId = (await call('get', '/customers?q=coulibaly', 'charge-clientele')).body.items[0].id;
+    const res = await call('post', '/policies', 'charge-clientele', {
+      customerId: coulibalyId, product: 'AUTO', intermediaryId: agentId, startDate: inDays(-300), endDate: inDays(45),
+      premiumAmount: 30000, premiumFrequency: 'MONTHLY', insuredAmount: 8000000,
+    });
+    expect(res.status).toBe(201);
+    policyId = res.body.id;
+    expect(res.body.policy_number).toMatch(/^POL-\d{4}-\d{6}$/);
+    const renewals = (await call('get', '/policies?filter=renewals', 'charge-clientele')).body;
+    expect(renewals.map((x: { id: string }) => x.id)).toEqual([policyId]);
+    const inter = (await call('get', '/intermediaries', 'charge-clientele')).body.find((i: { id: string }) => i.id === agentId);
+    expect(inter).toMatchObject({ policies: 1, annual_premiums: '360000.00', estimated_commission: '54000.00' });
+  });
+
+  it('renouvelle la police et la sort des renouvellements', async () => {
+    expect((await call('post', `/policies/${policyId}/renew`, 'charge-clientele', { endDate: inDays(10) })).status).toBe(400);
+    const res = await call('post', `/policies/${policyId}/renew`, 'charge-clientele', { endDate: inDays(410) });
+    expect(res.body.end_date).toBe(inDays(410));
+    expect((await call('get', '/policies?filter=renewals', 'charge-clientele')).body).toEqual([]);
+  });
+
+  it('refuse un sinistre hors période et suit un sinistre jusqu’au règlement', async () => {
+    expect((await call('post', '/claims', 'charge-clientele', { policyId, occurredOn: inDays(-400), description: 'x' })).status).toBe(409);
+    const declared = await call('post', '/claims', 'charge-clientele', { policyId, occurredOn: today, description: 'Accrochage au rond-point de l’Indépendance.', estimatedAmount: 450000 });
+    expect(declared.status).toBe(201);
+    claimId = declared.body.id;
+    expect(declared.body.reference).toMatch(/^SIN-\d{4}-\d{6}$/);
+    expect((await call('post', `/claims/${claimId}/decision`, 'charge-clientele', { decision: 'ACCEPTED', note: 'x' })).status).toBe(403);
+    expect((await call('post', `/claims/${claimId}/settle`, 'gestionnaire-sinistres', { amount: 1 })).status).toBe(409);
+    await call('post', `/claims/${claimId}/review`, 'gestionnaire-sinistres');
+    await call('post', `/claims/${claimId}/decision`, 'gestionnaire-sinistres', { decision: 'ACCEPTED', note: 'Responsabilité du tiers établie, constat amiable reçu.' });
+    const settled = await call('post', `/claims/${claimId}/settle`, 'gestionnaire-sinistres', { amount: 420000 });
+    expect(settled.body).toMatchObject({ status: 'SETTLED', settled_amount: '420000.00' });
+    expect(settled.body.events.map((e: { kind: string }) => e.kind)).toEqual(['DECLARED', 'UNDER_REVIEW', 'ACCEPTED', 'SETTLED']);
+  });
+
+  it('propose l’assurance emprunteur sur un crédit accordé, une seule fois', async () => {
+    const opps = (await call('get', '/bancassurance/opportunities', 'charge-clientele')).body;
+    expect(opps).toHaveLength(1);
+    const loanId = opps[0].id;
+    const res = await call('post', `/loan-applications/${loanId}/insurance`, 'charge-clientele', { intermediaryId: bankId, premiumAmount: 1500, premiumFrequency: 'MONTHLY' });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ product: 'LOAN_INSURANCE', insured_amount: '1200000.00', intermediary_kind: 'BANK', loan_application_id: loanId });
+    expect((await call('post', `/loan-applications/${loanId}/insurance`, 'charge-clientele', { premiumAmount: 1500, premiumFrequency: 'MONTHLY' })).status).toBe(409);
+    expect((await call('get', '/bancassurance/opportunities', 'charge-clientele')).body).toEqual([]);
+  });
+
+  it('isole polices et sinistres entre institutions', async () => {
+    expect((await call('get', `/policies/${policyId}`, 'charge-clientele', undefined, 'AUTRE-ML')).status).toBe(404);
+    expect((await call('get', `/claims/${claimId}`, 'gestionnaire-sinistres', undefined, 'AUTRE-ML')).status).toBe(404);
+    expect((await call('get', '/intermediaries', 'charge-clientele', undefined, 'AUTRE-ML')).body).toEqual([]);
+  });
+});

@@ -172,3 +172,31 @@ export const COLLECTION_ACTION = {
 } as const;
 
 export const CAMPAIGN_CHANNEL = { SMS: 'SMS', WHATSAPP: 'WhatsApp', EMAIL: 'E-mail' } as const;
+
+export const POLICY_PRODUCT = {
+  AUTO: 'Automobile', HEALTH: 'Santé', HOME: 'Habitation', LIFE_SAVINGS: 'Épargne et retraite',
+  LOAN_INSURANCE: 'Assurance emprunteur', TRAVEL: 'Voyage', OTHER: 'Autre',
+} as const;
+
+export const FREQUENCY = { SINGLE: 'prime unique', ANNUAL: 'par an', SEMIANNUAL: 'par semestre', QUARTERLY: 'par trimestre', MONTHLY: 'par mois' } as const;
+
+export const PREMIUM_STATUS = {
+  UP_TO_DATE: { label: 'Primes à jour', tone: 'good' },
+  DUE: { label: 'Prime à encaisser', tone: 'wait' },
+  UNPAID: { label: 'Prime impayée', tone: 'bad' },
+} as const;
+
+export const INTERMEDIARY_KIND = { GENERAL_AGENT: 'Agent général', BROKER: 'Courtier', BANK: 'Guichet bancaire', DIRECT: 'Vente directe' } as const;
+
+export const CLAIM_STATUS = {
+  DECLARED: { label: 'Déclaré', tone: 'wait' },
+  UNDER_REVIEW: { label: 'En instruction', tone: 'wait' },
+  ACCEPTED: { label: 'Accepté, à régler', tone: 'wait' },
+  REJECTED: { label: 'Refusé', tone: 'muted' },
+  SETTLED: { label: 'Réglé', tone: 'good' },
+} as const;
+
+export const CLAIM_EVENT = {
+  DECLARED: 'Sinistre déclaré', UNDER_REVIEW: 'Instruction commencée', ACCEPTED: 'Prise en charge acceptée',
+  REJECTED: 'Prise en charge refusée', SETTLED: 'Indemnité réglée', NOTE: 'Note',
+} as const;

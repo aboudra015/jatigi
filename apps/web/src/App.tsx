@@ -13,6 +13,9 @@ import { Loans } from './pages/Loans';
 import { Pipeline } from './pages/Pipeline';
 import { Portfolio } from './pages/Portfolio';
 import { Imports } from './pages/Imports';
+import { Insurance } from './pages/Insurance';
+import { PolicyDetail } from './pages/PolicyDetail';
+import { ClaimDetail, Claims } from './pages/Claims';
 import { Login, LoginCallback } from './pages/Login';
 import { hasRole, loadSession } from './session';
 
@@ -35,7 +38,7 @@ export function App() {
           </RequireSession>
         }
       >
-        <Route path="/" element={<Navigate to={hasRole(session, 'charge-clientele') ? '/portefeuille' : hasRole(session, 'analyste-credit') ? '/credits' : '/clients'} replace />} />
+        <Route path="/" element={<Navigate to={hasRole(session, 'charge-clientele') ? '/portefeuille' : hasRole(session, 'analyste-credit') ? '/credits' : hasRole(session, 'gestionnaire-sinistres') ? '/sinistres' : '/clients'} replace />} />
         {hasRole(session, 'charge-clientele', 'jatigi-admin') && <Route path="/portefeuille" element={<Portfolio />} />}
         <Route path="/ventes" element={<Pipeline />} />
         <Route path="/credits" element={<Loans />} />
@@ -43,6 +46,10 @@ export function App() {
         {hasRole(session, 'charge-clientele', 'conformite', 'jatigi-admin') && <Route path="/recouvrement" element={<Collections />} />}
         {hasRole(session, 'charge-clientele', 'conformite', 'jatigi-admin') && <Route path="/recouvrement/:id" element={<CollectionDetail />} />}
         {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/campagnes" element={<Campaigns />} />}
+        <Route path="/assurance" element={<Insurance />} />
+        <Route path="/assurance/polices/:id" element={<PolicyDetail />} />
+        <Route path="/sinistres" element={<Claims />} />
+        <Route path="/sinistres/:id" element={<ClaimDetail />} />
         <Route path="/clients" element={<Customers />} />
         <Route path="/clients/:id" element={<CustomerDetail />} />
         <Route path="/reclamations" element={<Complaints />} />
