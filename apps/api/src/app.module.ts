@@ -16,6 +16,7 @@ import { ImportQueue } from './imports/import-queue';
 import { ImportsController } from './imports/imports.controller';
 import { ImportsService } from './imports/imports.service';
 import { InstitutionsService } from './institutions/institutions.service';
+import { RootController } from './root.controller';
 
 export interface AppModuleOptions {
   config?: AppConfig;
@@ -44,7 +45,7 @@ export class AppModule {
       imports: [
         MulterModule.register({ storage: memoryStorage(), limits: { fileSize: config.maxUploadBytes, files: 1 } }),
       ],
-      controllers: [HealthController, CustomersController, ImportsController],
+      controllers: [RootController, HealthController, CustomersController, ImportsController],
       providers: [
         ...coreProviders(config, options.jwks),
         TokenVerifier,

@@ -79,7 +79,7 @@ beforeAll(async () => {
     imports: [AppModule.register({ config, jwks: createLocalJWKSet({ keys: [jwk] }) })],
   }).compile();
   app = moduleRef.createNestApplication({ logger: false });
-  app.setGlobalPrefix('api/v1', { exclude: ['health'] });
+  app.setGlobalPrefix('api/v1', { exclude: ['', 'health'] });
   await app.init();
 });
 
@@ -97,6 +97,11 @@ const upload = async (auth: string, connector: string, dataset: string, file: st
 describe('santé et authentification', () => {
   it('GET /health est public', async () => {
     await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok', database: 'ok' });
+  });
+
+  it('GET / présente le service sans authentification', async () => {
+    const res = await request(app.getHttpServer()).get('/').expect(200);
+    expect(res.body).toMatchObject({ service: 'Jatigi API', health: '/health' });
   });
 
   it('refuse une requête sans jeton', async () => {
