@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { createHash, timingSafeEqual } from 'crypto';
 import { Request } from 'express';
 import { APP_CONFIG, AppConfig } from '../config';
 import { InstitutionsService } from '../institutions/institutions.service';
@@ -40,6 +41,10 @@ export class AuthGuard implements CanActivate {
 
   private async identify(req: Request): Promise<VerifiedIdentity> {
     if (this.config.auth.mode === 'dev') {
+      const expected = this.config.auth.devToken;
+      if (expected && !safeEqual(req.header('x-dev-token') ?? '', expected)) {
+        throw new UnauthorizedException('En-tête x-dev-token absent ou invalide.');
+      }
       const user = req.header('x-dev-user');
       const institutionCode = req.header('x-dev-institution');
       if (!user || !institutionCode) throw new UnauthorizedException('En-têtes x-dev-user et x-dev-institution requis.');
@@ -56,4 +61,11 @@ export class AuthGuard implements CanActivate {
       throw e;
     }
   }
+}
+
+/** Comparaison en temps constant, pour ne rien révéler du secret attendu. */
+function safeEqual(given: string, expected: string): boolean {
+  const a = createHash('sha256').update(given).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
 }

@@ -15,7 +15,7 @@ const APP_GRANTS = `
   GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO %ROLE%;
 `;
 
-export async function migrate(adminUrl: string, appRole: string, log = console.log): Promise<string[]> {
+export async function migrate(adminUrl: string, appRole: string, log = console.log, seedDemo = false): Promise<string[]> {
   if (!/^[a-z_][a-z0-9_]*$/.test(appRole)) throw new Error(`Nom de rôle invalide : ${appRole}`);
   const client = new Client({ connectionString: adminUrl });
   await client.connect();
@@ -41,6 +41,11 @@ export async function migrate(adminUrl: string, appRole: string, log = console.l
       applied.push(file);
       log(`Migration appliquée : ${file}`);
     }
+    if (seedDemo) {
+      // Données fictives de démonstration, rejouables sans doublon (ON CONFLICT DO NOTHING).
+      await client.query(readFileSync(join(__dirname, '..', '..', 'seeds', 'demo.sql'), 'utf8'));
+      log('Données de démonstration chargées.');
+    }
     const role = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [appRole]);
     if (role.rowCount) {
       await client.query(APP_GRANTS.replace(/%ROLE%/g, appRole));
@@ -60,7 +65,7 @@ if (require.main === module) {
     console.error('DATABASE_ADMIN_URL est obligatoire.');
     process.exit(1);
   }
-  migrate(url, process.env.APP_DB_ROLE ?? 'jatigi_app').catch((e) => {
+  migrate(url, process.env.APP_DB_ROLE ?? 'jatigi_app', console.log, process.env.SEED_DEMO === 'true').catch((e) => {
     console.error(e.message);
     process.exit(1);
   });

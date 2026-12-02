@@ -48,8 +48,7 @@ Prérequis : Docker, ou Node 22 + PostgreSQL 16 + Redis 7.
 ```bash
 cp .env.example .env            # puis remplacer les mots de passe
 docker compose up -d postgres redis keycloak
-docker compose run --rm migrate
-docker compose exec -T postgres psql -U jatigi_owner -d jatigi < infra/postgres/seed-demo.sql
+docker compose run --rm -e SEED_DEMO=true migrate   # SEED_DEMO : ajoute l'institution de démo BOA-ML
 docker compose up -d api worker
 ```
 
@@ -69,11 +68,30 @@ cd apps/api
 npm run import -- --institution BOA-ML --connector amplitude-exemple --dataset customers --file CLIENTS_20261201.csv
 ```
 
+## Démo sur Render
+
+Une instance de démonstration tourne sur Render (région Francfort), avec **uniquement des données fictives**.
+Render n'a pas de région en Afrique : aucune donnée réelle de banque ne doit y être chargée (exigences APDP et BCEAO).
+
+| Réglage | Valeur |
+| --- | --- |
+| Service | Web service Docker, `apps/api/Dockerfile`, contexte `apps/api` |
+| Démarrage | `sh -c "node dist/db/migrate.js && node dist/main.js"` (migrations puis API) |
+| Base | Render Postgres ; un seul utilisateur, soumis à la RLS (FORCE) |
+| Imports | `IMPORT_MODE=inline` : pas de Redis ni de worker |
+| Accès | `AUTH_MODE=dev` + `DEV_AUTH_TOKEN` (secret de 32 caractères minimum, en-tête `x-dev-token`) en attendant Keycloak |
+
+```bash
+curl -H "x-dev-token: $DEV_AUTH_TOKEN" -H "x-dev-user: demo" -H "x-dev-institution: BOA-ML" -H "x-dev-roles: jatigi-admin" \
+  -F file=@apps/api/samples/amplitude-exemple_CLIENTS_20261201.csv \
+  https://<service>.onrender.com/api/v1/imports/amplitude-exemple/customers
+```
+
 ## Tests
 
 ```bash
 cd apps/api
-npm test                       # 7 tests unitaires, sans dépendance
+npm test                       # 11 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
 npm run test:e2e               # 16 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)

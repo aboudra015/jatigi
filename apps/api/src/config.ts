@@ -16,6 +16,8 @@ export interface AppConfig {
     audience?: string;
     jwksUrl?: string;
     institutionClaim: string;
+    /** Mode dev : secret à présenter dans l'en-tête x-dev-token (obligatoire hors poste de développement). */
+    devToken?: string;
   };
 }
 
@@ -25,6 +27,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (mode !== 'keycloak' && mode !== 'dev') throw new Error(`AUTH_MODE inconnu : ${mode}`);
   if (mode === 'dev' && nodeEnv === 'production') {
     throw new Error('AUTH_MODE=dev est interdit en production.');
+  }
+  const devToken = env.DEV_AUTH_TOKEN;
+  if (mode === 'dev' && devToken !== undefined && devToken.length < 32) {
+    throw new Error('DEV_AUTH_TOKEN doit faire au moins 32 caractères.');
   }
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL est obligatoire.');
@@ -50,6 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       // Keycloak publie ses clés à cette adresse par défaut.
       jwksUrl: env.KEYCLOAK_JWKS_URL ?? (issuer ? `${issuer}/protocol/openid-connect/certs` : undefined),
       institutionClaim: env.KEYCLOAK_INSTITUTION_CLAIM ?? 'institution',
+      devToken,
     },
   };
 }
