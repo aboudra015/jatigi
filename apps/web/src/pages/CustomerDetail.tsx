@@ -4,6 +4,7 @@ import { Account, api, ApiError, Complaint, Customer } from '../api';
 import { ACCOUNT_STATUS, COMPLAINT_STATUS, customerName, day, KYC, money, phone, RISK } from '../format';
 import { ComplaintForm } from './ComplaintForm';
 import { KycPanel } from './KycPanel';
+import { SalesPanel } from './SalesPanel';
 
 type Detail = Customer & { accounts: Account[] };
 
@@ -162,6 +163,7 @@ export function CustomerDetail() {
           )}
         </section>
       </div>
+      <SalesPanel customer={c} onChanged={reload} />
       <p className="muted small">Votre consultation de cette fiche est enregistrée dans le journal d’audit.</p>
     </>
   );

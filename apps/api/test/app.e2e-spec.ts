@@ -346,3 +346,68 @@ describe('sprint 2 — réclamations', () => {
     expect((await get(`/complaints/export.csv?from=${today}&to=${today}`, 'charge-clientele')).status).toBe(403);
   });
 });
+
+describe('sprint 3 — portefeuille et ventes', () => {
+  let traoreId: string;
+  let coulibalyId: string;
+  let oppId: string;
+  const call = async (method: 'post' | 'put' | 'patch' | 'get', path: string, role: string, body?: object, institution = 'BOA-ML') => {
+    const r = request(app.getHttpServer())[method](`/api/v1${path}`).set('Authorization', await as(institution, role));
+    return body ? r.send(body) : r;
+  };
+
+  beforeAll(async () => {
+    traoreId = (await call('get', '/customers?q=traor', 'charge-clientele')).body.items[0].id;
+    coulibalyId = (await call('get', '/customers?q=coulibaly', 'charge-clientele')).body.items[0].id;
+  });
+
+  it('réserve l’affectation du portefeuille à l’administrateur', async () => {
+    expect((await call('put', `/customers/${traoreId}/assignee`, 'charge-clientele', { assignee: 'user-charge-clientele' })).status).toBe(403);
+    const res = await call('put', `/customers/${traoreId}/assignee`, 'jatigi-admin', { assignee: 'user-charge-clientele' });
+    expect(res.body).toEqual({ id: traoreId, assigned_to: 'user-charge-clientele' });
+  });
+
+  it('limite « mes clients » au portefeuille du chargé', async () => {
+    const res = await call('get', '/customers?mine=1', 'charge-clientele');
+    expect(res.body.items.map((c: { id: string }) => c.id)).toEqual([traoreId]);
+  });
+
+  it('enregistre un contact et met la prochaine action dans l’agenda', async () => {
+    const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const bad = await call('post', `/customers/${coulibalyId}/interactions`, 'charge-clientele', { kind: 'CALL', summary: 'x', nextAction: 'Rappeler' });
+    expect(bad.status).toBe(400);
+    const res = await call('post', `/customers/${coulibalyId}/interactions`, 'charge-clientele', {
+      kind: 'VISIT', summary: 'Visite à la boutique de Médina-Coura : besoin de trésorerie avant la Tabaski.',
+      nextAction: 'Envoyer la simulation de crédit', nextActionOn: yesterday,
+    });
+    expect(res.status).toBe(201);
+    const agenda = (await call('get', '/agenda', 'charge-clientele')).body;
+    expect(agenda).toHaveLength(1);
+    expect(agenda[0]).toMatchObject({ customer_name: 'Moussa COULIBALY', next_action: 'Envoyer la simulation de crédit', overdue: true });
+    expect((await call('post', `/interactions/${agenda[0].id}/done`, 'charge-clientele')).status).toBe(201);
+    expect((await call('get', '/agenda', 'charge-clientele')).body).toHaveLength(0);
+    expect((await call('get', `/customers/${coulibalyId}/interactions`, 'conformite')).body).toHaveLength(1);
+  });
+
+  it('suit une opportunité jusqu’à la signature, puis la fige', async () => {
+    const created = await call('post', '/opportunities', 'charge-clientele', {
+      customerId: coulibalyId, product: 'LOAN', title: 'Crédit de campagne Tabaski', amount: 5000000, expectedCloseOn: '2027-05-15',
+    });
+    expect(created.status).toBe(201);
+    oppId = created.body.id;
+    expect(created.body).toMatchObject({ stage: 'LEAD', amount: '5000000.00', owner: 'user-charge-clientele', customer_name: 'Moussa COULIBALY' });
+    expect((await call('patch', `/opportunities/${oppId}`, 'charge-clientele', { stage: 'LOST' })).status).toBe(400);
+    expect((await call('patch', `/opportunities/${oppId}`, 'charge-clientele', { stage: 'PROPOSAL', amount: 4500000 })).body)
+      .toMatchObject({ stage: 'PROPOSAL', amount: '4500000.00' });
+    const won = await call('patch', `/opportunities/${oppId}`, 'charge-clientele', { stage: 'WON' });
+    expect(won.body.closed_at).not.toBeNull();
+    expect((await call('patch', `/opportunities/${oppId}`, 'charge-clientele', { stage: 'LEAD' })).status).toBe(409);
+  });
+
+  it('résume le pipeline et isole les opportunités entre institutions', async () => {
+    const summary = (await call('get', '/opportunities/summary?mine=1', 'charge-clientele')).body;
+    expect(summary).toEqual([{ stage: 'WON', count: 1, amount: '4500000.00' }]);
+    expect((await call('get', '/opportunities', 'charge-clientele', undefined, 'AUTRE-ML')).body).toEqual([]);
+    expect((await call('patch', `/opportunities/${oppId}`, 'charge-clientele', { amount: 1 }, 'AUTRE-ML')).status).toBe(404);
+  });
+});

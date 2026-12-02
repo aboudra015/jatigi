@@ -8,7 +8,7 @@ export function Login() {
   const [error, setError] = useState<string | null>(null);
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/clients';
+  const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
 
   const [username, setUsername] = useState('');
   const [institution, setInstitution] = useState('BOA-ML');

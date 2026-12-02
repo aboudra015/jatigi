@@ -5,8 +5,17 @@
 Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
 Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 
-Ce dépôt contient les **sprints 0 à 2** : le socle technique, le modèle client, le premier connecteur fichier,
-l'interface web (recherche de clients, fiche 360°, imports SIB), les revues KYC/LBC-FT et le suivi des réclamations.
+Ce dépôt contient les **sprints 0 à 3**, soit le MVP de la feuille de route : socle technique, modèle client, connecteur
+fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, réclamations, portefeuille et ventes.
+
+## Portefeuille et ventes (sprint 3)
+
+- **Portefeuille** : l'administrateur affecte chaque client à un chargé de clientèle ; le chargé arrive sur « Mon portefeuille »
+  (actions à faire, retards en tête, puis ses clients).
+- **Contacts** : appel, visite, rendez-vous, e-mail, WhatsApp, note, avec une prochaine action datée qui alimente l'agenda.
+- **Ventes** : opportunités par produit (compte, épargne, crédit, carte, banque mobile, assurance) et par étape
+  (piste, besoin confirmé, offre remise, signée, perdue avec motif) ; tableau par étape avec montants en FCFA.
+  Une opportunité signée ou perdue est figée ; chaque changement d'étape est tracé dans le journal d'audit.
 
 ## Conformité et réclamations (sprint 2)
 
@@ -28,6 +37,8 @@ l'interface web (recherche de clients, fiche 360°, imports SIB), les revues KYC
 | Imports SIB | admin (dépôt), conformité (lecture) | Dépôt d'un arrêté, rapport ligne par ligne, historique |
 | Réclamations | tous | Liste à traiter, en retard, clôturées ; fiche avec accusé, notes, clôture |
 | Conformité | conformité, admin | Dossiers KYC à traiter, export des réclamations |
+| Mon portefeuille | chargé de clientèle, admin | Actions à faire, clients confiés |
+| Ventes | tous (modification : chargé, admin) | Opportunités par étape, closes des 30 derniers jours |
 
 L'interface (`apps/web`, React + Vite) est servie par l'API depuis la même image Docker : une seule adresse, pas de CORS.
 En développement : `cd apps/web && npm run dev` (port 5173, appels relayés vers l'API sur le port 3000).
@@ -63,6 +74,10 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 | POST / GET | `/api/v1/complaints`, `/api/v1/complaints/:id` | tous |
 | POST | `/api/v1/complaints/:id/acknowledge`, `/assign`, `/notes`, `/close` | tous |
 | GET | `/api/v1/complaints/export.csv?from=&to=` | conformité, admin |
+| PUT | `/api/v1/customers/:id/assignee` | admin |
+| POST / GET | `/api/v1/customers/:id/interactions` | chargé, admin (écriture) ; tous (lecture) |
+| GET | `/api/v1/agenda` ; POST `/api/v1/interactions/:id/done` | chargé, admin |
+| POST / GET / PATCH | `/api/v1/opportunities`, `/api/v1/opportunities/:id`, `/api/v1/opportunities/summary` | chargé, admin (écriture) ; tous (lecture) |
 
 ## Connecteurs
 
@@ -126,7 +141,7 @@ cd apps/api
 npm test                       # 14 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 29 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm run test:e2e               # 34 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
 ```
 
 Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
@@ -143,7 +158,7 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 - Un import interrompu en cours de traitement reste au statut `RUNNING` ; la reprise automatique est à faire.
 - Import ligne par ligne : suffisant pour des milliers de lignes, à optimiser (lots) pour les gros arrêtés.
-- Pas encore de portefeuille ni de suivi des ventes (sprint 3).
+- Modules V2 à venir : parcours crédit, polices et sinistres, campagnes, bancassurance, recouvrement.
 - Keycloak n'est pas déployé sur la démo Render : connexion par code d'accès en attendant.
 
 ## Arborescence

@@ -166,6 +166,24 @@ input[type='checkbox'] { width: auto; accent-color: var(--indigo); }
 .export { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; }
 .export label { width: 11rem; }
 
+/* ---- Portefeuille et ventes (sprint 3) ---- */
+h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.6rem; }
+.columns.tight { margin: 1.25rem 0 0; }
+.done { color: var(--muted); text-decoration: line-through; }
+.todo li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+.todo li:last-child { border-bottom: 0; padding-bottom: 0; }
+.tabs.compact { margin: 0; border: 0; }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.lane { background: #e9edf4; border-radius: var(--radius-panel); padding: 1rem; }
+.lane h2 { margin-bottom: 0.15rem; }
+.lane-total { color: var(--muted); font-size: 0.875rem; margin-bottom: 0.9rem; }
+.card { background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--indigo); border-radius: var(--radius-control); padding: 0.75rem 0.9rem; }
+.card p { margin: 0 0 0.25rem; }
+.card-title { font-weight: 700; }
+.card-amount { font-weight: 700; font-size: 1.05rem; }
+.stage-select { margin-top: 0.5rem; font-size: 0.875rem; }
+.stage-select select { padding: 0.3rem 0.5rem; }
+
 /* ---- Petits écrans ---- */
 @media (max-width: 52rem) {
   .shell { grid-template-columns: 1fr; }
@@ -175,7 +193,8 @@ input[type='checkbox'] { width: auto; accent-color: var(--indigo); }
   .brand-line { display: none; }
   .side nav { flex-direction: row; }
   .who { margin-top: 0; }
-  .columns, .columns.even, .upload-grid, .two { grid-template-columns: 1fr; }
+  .columns, .columns.even, .upload-grid, .two, .board { grid-template-columns: 1fr; }
+  .todo li { flex-direction: column; align-items: flex-start; }
   .login { grid-template-columns: 1fr; }
   .login-band { display: none; }
 }

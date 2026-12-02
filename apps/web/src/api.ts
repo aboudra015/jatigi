@@ -47,7 +47,45 @@ export interface Customer {
   pep: boolean;
   kyc_reviewed_at: string | null;
   kyc_next_review_on: string | null;
+  assigned_to: string | null;
   source_updated_at: string | null;
+}
+
+export interface Interaction {
+  id: string;
+  kind: 'CALL' | 'VISIT' | 'MEETING' | 'EMAIL' | 'WHATSAPP' | 'NOTE';
+  summary: string;
+  occurred_at: string;
+  next_action: string | null;
+  next_action_on: string | null;
+  next_action_done_at: string | null;
+  created_by: string;
+}
+
+export interface AgendaItem {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  next_action: string;
+  next_action_on: string;
+  overdue: boolean;
+}
+
+export type Stage = 'LEAD' | 'QUALIFIED' | 'PROPOSAL' | 'WON' | 'LOST';
+
+export interface Opportunity {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  product: 'ACCOUNT' | 'SAVINGS' | 'LOAN' | 'CARD' | 'MOBILE' | 'INSURANCE' | 'OTHER';
+  title: string;
+  amount: string | null;
+  currency: string;
+  stage: Stage;
+  expected_close_on: string | null;
+  owner: string;
+  lost_reason: string | null;
+  closed_at: string | null;
 }
 
 export interface KycReview {

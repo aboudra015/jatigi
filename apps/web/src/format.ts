@@ -101,3 +101,25 @@ export function relativeDays(iso: string): string {
   if (days === 0) return 'aujourd’hui';
   return days > 0 ? `dans ${days} jour${days > 1 ? 's' : ''}` : `il y a ${-days} jour${days < -1 ? 's' : ''}`;
 }
+
+export const INTERACTION = { CALL: 'Appel', VISIT: 'Visite', MEETING: 'Rendez-vous en agence', EMAIL: 'E-mail', WHATSAPP: 'WhatsApp', NOTE: 'Note' } as const;
+
+export const PRODUCT = {
+  ACCOUNT: 'Compte',
+  SAVINGS: 'Épargne',
+  LOAN: 'Crédit',
+  CARD: 'Carte',
+  MOBILE: 'Banque mobile',
+  INSURANCE: 'Assurance',
+  OTHER: 'Autre',
+} as const;
+
+export const STAGE = {
+  LEAD: 'Piste',
+  QUALIFIED: 'Besoin confirmé',
+  PROPOSAL: 'Offre remise',
+  WON: 'Signée',
+  LOST: 'Perdue',
+} as const;
+
+export const OPEN_STAGES = ['LEAD', 'QUALIFIED', 'PROPOSAL'] as const;

@@ -7,10 +7,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CUSTOMER_COLUMNS = `id, external_ref, kind, first_name, last_name, company_name, birth_date::text AS birth_date,
   phone, email, branch_code, segment, kyc_status, risk_level, pep, kyc_reviewed_at,
-  kyc_next_review_on::text AS kyc_next_review_on, source_updated_at, updated_at`;
+  kyc_next_review_on::text AS kyc_next_review_on, assigned_to, source_updated_at, updated_at`;
 
 export interface CustomerSearch {
   q?: string;
+  /** Identifiant du chargé : limite la recherche à son portefeuille. */
+  assignedTo?: string;
   page: number;
   pageSize: number;
 }
@@ -20,15 +22,20 @@ export class CustomersService {
   constructor(private readonly db: DbService, private readonly audit: AuditService) {}
 
   /** Recherche par nom, raison sociale, téléphone ou référence SIB. La RLS limite à l'institution de l'utilisateur. */
-  async search(principal: Principal, { q, page, pageSize }: CustomerSearch) {
+  async search(principal: Principal, { q, page, pageSize, assignedTo }: CustomerSearch) {
     return this.db.withInstitution(principal.institutionId, async (c) => {
       const params: unknown[] = [];
-      let where = '';
+      const filters: string[] = [];
       if (q?.trim()) {
         params.push(`%${q.trim().toLowerCase()}%`);
-        where = `WHERE (lower(coalesce(last_name, '') || ' ' || coalesce(first_name, '') || ' ' || coalesce(company_name, ''))
-                   LIKE $1 OR phone LIKE $1 OR lower(external_ref) LIKE $1)`;
+        filters.push(`(lower(coalesce(last_name, '') || ' ' || coalesce(first_name, '') || ' ' || coalesce(company_name, ''))
+                   LIKE $${params.length} OR phone LIKE $${params.length} OR lower(external_ref) LIKE $${params.length})`);
       }
+      if (assignedTo) {
+        params.push(assignedTo);
+        filters.push(`assigned_to = $${params.length}`);
+      }
+      const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
       const total = Number((await c.query(`SELECT count(*) FROM customers ${where}`, params)).rows[0].count);
       params.push(pageSize, (page - 1) * pageSize);
       const rows = (
@@ -40,6 +47,17 @@ export class CustomersService {
         )
       ).rows;
       return { total, page, pageSize, items: rows };
+    });
+  }
+
+  /** Affecte le client à un chargé de clientèle (null : retire l'affectation). */
+  async assign(principal: Principal, id: string, assignee: string | null) {
+    if (!UUID.test(id)) throw new NotFoundException('Client introuvable.');
+    return this.db.withInstitution(principal.institutionId, async (c) => {
+      const row = (await c.query('UPDATE customers SET assigned_to = $2, updated_at = now() WHERE id = $1 RETURNING id, assigned_to', [id, assignee])).rows[0];
+      if (!row) throw new NotFoundException('Client introuvable.');
+      await this.audit.record(c, { institutionId: principal.institutionId, actor: principal.username, action: 'ASSIGN', entity: 'customer', entityId: id, details: { assignee } });
+      return row;
     });
   }
 
