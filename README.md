@@ -76,7 +76,7 @@ Render n'a pas de région en Afrique : aucune donnée réelle de banque ne doit 
 | Réglage | Valeur |
 | --- | --- |
 | Service | Web service Docker, `apps/api/Dockerfile`, contexte `apps/api` |
-| Démarrage | `sh -c "node dist/db/migrate.js && node dist/main.js"` (migrations puis API) |
+| Démarrage | `sh render-start.sh` (migrations puis API) ; configuration complète dans `render.yaml` |
 | Base | Render Postgres ; un seul utilisateur, soumis à la RLS (FORCE) |
 | Imports | `IMPORT_MODE=inline` : pas de Redis ni de worker |
 | Accès | `AUTH_MODE=dev` + `DEV_AUTH_TOKEN` (secret de 32 caractères minimum, en-tête `x-dev-token`) en attendant Keycloak |

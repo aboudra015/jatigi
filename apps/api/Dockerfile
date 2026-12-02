@@ -15,6 +15,7 @@ COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY migrations ./migrations
 COPY seeds ./seeds
+COPY render-start.sh ./
 USER jatigi
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

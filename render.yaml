@@ -1,0 +1,39 @@
+# Démo Jatigi sur Render — données fictives uniquement (aucune région Render en Afrique).
+services:
+  - type: web
+    name: jatigi-api
+    runtime: docker
+    repo: https://github.com/aboudra015/jatigi
+    branch: main
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    dockerCommand: sh render-start.sh
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jatigi-db
+          property: connectionString
+      - key: NODE_ENV
+        value: staging
+      - key: AUTH_MODE
+        value: dev
+      - key: DEV_AUTH_TOKEN
+        sync: false
+      - key: IMPORT_MODE
+        value: inline
+      - key: IMPORT_DIR
+        value: /data/imports
+      - key: SEED_DEMO
+        value: "true"
+
+databases:
+  - name: jatigi-db
+    region: frankfurt
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    diskSizeGB: 15
+    databaseName: jatigi_db
+    user: jatigi_db_user
