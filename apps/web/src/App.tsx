@@ -14,6 +14,7 @@ import { Pipeline } from './pages/Pipeline';
 import { Portfolio } from './pages/Portfolio';
 import { Imports } from './pages/Imports';
 import { Dashboard } from './pages/Dashboard';
+import { CampaignDetail } from './pages/CampaignDetail';
 import { Insurance } from './pages/Insurance';
 import { PolicyDetail } from './pages/PolicyDetail';
 import { ClaimDetail, Claims } from './pages/Claims';
@@ -47,6 +48,7 @@ export function App() {
         {hasRole(session, 'charge-clientele', 'conformite', 'jatigi-admin') && <Route path="/recouvrement" element={<Collections />} />}
         {hasRole(session, 'charge-clientele', 'conformite', 'jatigi-admin') && <Route path="/recouvrement/:id" element={<CollectionDetail />} />}
         {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/campagnes" element={<Campaigns />} />}
+        {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/campagnes/:id" element={<CampaignDetail />} />}
         {hasRole(session, 'jatigi-admin', 'conformite') && <Route path="/pilotage" element={<Dashboard />} />}
         <Route path="/assurance" element={<Insurance />} />
         <Route path="/assurance/polices/:id" element={<PolicyDetail />} />

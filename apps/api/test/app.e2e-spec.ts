@@ -15,8 +15,10 @@ import request from 'supertest';
 import { migrate } from '../scripts/migrate';
 import { AppModule } from '../src/app.module';
 import { loadConfig } from '../src/config';
+import { MessagingService } from '../src/messaging/messaging.service';
 
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL!;
+const WEBHOOK_TOKEN = 'jeton-de-rappel-pour-les-tests-e2e';
 const APP_URL = process.env.DATABASE_URL!;
 const ISSUER = 'http://keycloak.test/realms/jatigi';
 const AUDIENCE = 'jatigi-api';
@@ -74,6 +76,11 @@ beforeAll(async () => {
     KEYCLOAK_AUDIENCE: AUDIENCE,
     IMPORT_MODE: 'inline',
     IMPORT_DIR: '/tmp/jatigi-e2e-imports',
+    MESSAGING_WORKER: 'off',
+    MESSAGING_WEBHOOK_TOKEN: WEBHOOK_TOKEN,
+    MESSAGING_QUIET_HOURS: 'off',
+    MESSAGING_RATE_PER_SECOND: '100',
+    MESSAGING_PUBLIC_URL: 'https://jatigi.test',
   });
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.register({ config, jwks: createLocalJWKSet({ keys: [jwk] }) })],
@@ -679,5 +686,97 @@ describe('sprint 7 — tableau de pilotage', () => {
     const d = (await get('/dashboard', 'jatigi-admin', 'AUTRE-ML')).body;
     expect(d.insurance.active).toBe(0);
     expect(d.insurance.settled_year).toBe('0');
+  });
+});
+
+describe('sprint 8 — envoi direct des campagnes', () => {
+  const call = async (method: 'post' | 'get' | 'put', path: string, role: string, body?: object) => {
+    const r = request(app.getHttpServer())[method](`/api/v1${path}`).set('Authorization', await as('BOA-ML', role));
+    return body ? r.send(body) : r;
+  };
+  const hook = (code: string, kind: 'status' | 'inbound', body: object, token: string | null = WEBHOOK_TOKEN) =>
+    request(app.getHttpServer()).post(`/api/v1/messaging/${code}/${kind}${token ? `?token=${token}` : ''}`).send(body);
+  const tick = () => app.get(MessagingService).tick();
+  let campaignId: string;
+  let ids: Record<string, string>;
+  let total: number;
+
+  it('décrit la passerelle et les adresses de rappel à déclarer', async () => {
+    const info = (await call('get', '/messaging', 'jatigi-admin')).body;
+    expect(info).toMatchObject({ provider: 'simulation', simulated: true, channels: ['SMS', 'WHATSAPP'], quietHours: null });
+    expect(info.webhooks.status).toBe(`https://jatigi.test/api/v1/messaging/BOA-ML/status?token=${WEBHOOK_TOKEN}`);
+    expect((await call('get', '/messaging', 'charge-clientele')).status).toBe(403);
+  });
+
+  it('met en file les destinataires figés, une seule fois', async () => {
+    const customers = (await call('get', '/customers?pageSize=50', 'charge-clientele')).body.items as { id: string; phone: string | null; last_name: string | null }[];
+    const withPhone = customers.filter((c) => c.phone);
+    for (const c of withPhone) await call('put', `/customers/${c.id}/marketing-consent`, 'charge-clientele', { optIn: true });
+    ids = Object.fromEntries(withPhone.map((c) => [c.phone as string, c.id]));
+    // Un numéro que la simulation refuse (finit par 99).
+    const refused = withPhone.find((c) => c.phone !== '+22376123456')!;
+    await dbAs('BOA-ML', `UPDATE customers SET phone = '+22370000099' WHERE id = $1`, [refused.id]);
+    delete ids[refused.phone as string];
+    ids['+22370000099'] = refused.id;
+    const created = await call('post', '/campaigns', 'jatigi-admin', { name: 'Relance carte', channel: 'SMS', message: 'Bonjour {prenom}, votre carte vous attend. STOP au 36 000' });
+    campaignId = created.body.id;
+    expect((await call('post', `/campaigns/${campaignId}/send`, 'jatigi-admin')).status).toBe(409);
+    const n = (await call('post', `/campaigns/${campaignId}/launch`, 'jatigi-admin')).body.recipients_count;
+    expect(n).toBe(withPhone.length);
+    total = n;
+    expect((await call('post', `/campaigns/${campaignId}/send`, 'charge-clientele')).status).toBe(403);
+    expect((await call('post', `/campaigns/${campaignId}/send`, 'jatigi-admin')).body).toEqual({ queued: n });
+    expect((await call('post', `/campaigns/${campaignId}/send`, 'jatigi-admin')).status).toBe(409);
+  });
+
+  it('envoie, saute les consentements retirés entre-temps et note les refus', async () => {
+    const third = Object.entries(ids).find(([phone]) => phone !== '+22376123456' && phone !== '+22370000099');
+    if (third) await call('put', `/customers/${third[1]}/marketing-consent`, 'charge-clientele', { optIn: false });
+    await tick();
+    const c = (await call('get', `/campaigns/${campaignId}`, 'jatigi-admin')).body;
+    expect(c.counts.FAILED).toBe(1);
+    expect(c.counts.SENT).toBe(total - 1 - (third ? 1 : 0));
+    expect(c.send_status).toBe('DONE');
+    expect(c.failures.map((f: { error: string }) => f.error)).toEqual(expect.arrayContaining(['Numéro inconnu du réseau (simulation)']));
+    if (third) expect(c.counts.SKIPPED).toBe(1);
+  });
+
+  it('applique les accusés de réception authentifiés, sans recul ni fuite entre institutions', async () => {
+    const [{ provider_message_id: pid }] = await dbAs('BOA-ML',
+      `SELECT provider_message_id FROM campaign_recipients WHERE campaign_id = $1 AND status = 'SENT' AND address = '+22376123456'`, [campaignId]);
+    const sentBefore = (await call('get', `/campaigns/${campaignId}`, 'jatigi-admin')).body.counts.SENT;
+    expect((await hook('BOA-ML', 'status', { id: pid, status: 'DELIVERED' }, null)).status).toBe(403);
+    expect((await hook('BOA-ML', 'status', { id: pid, status: 'DELIVERED' }, 'mauvais-jeton-mauvais-jeton-xx')).status).toBe(403);
+    expect((await hook('AUTRE-ML', 'status', { id: pid, status: 'FAILED' })).status).toBe(200);
+    expect((await hook('BOA-ML', 'status', { id: pid, status: 'DELIVERED' })).status).toBe(200);
+    await hook('BOA-ML', 'status', { id: pid, status: 'SENT' });
+    const c = (await call('get', `/campaigns/${campaignId}`, 'jatigi-admin')).body;
+    expect(c.counts.DELIVERED).toBe(1);
+    expect(c.counts.SENT ?? 0).toBe(sentBefore - 1);
+  });
+
+  it('désinscrit le client qui répond ARRÊT et le trace', async () => {
+    const res = await hook('BOA-ML', 'inbound', { from: '+22376123456', text: ' Arrêt ' });
+    expect(res.status).toBe(200);
+    await hook('BOA-ML', 'inbound', { from: '+22376123456', text: 'Merci !' });
+    const [cust] = await dbAs('BOA-ML', `SELECT marketing_opt_in, marketing_opt_in_by FROM customers WHERE phone = '+22376123456'`);
+    expect(cust.marketing_opt_in).toBe(false);
+    expect(cust.marketing_opt_in_by).toMatch(/^réponse Arrêt/);
+    const inbound = await dbAs('BOA-ML', 'SELECT action, customers FROM inbound_messages ORDER BY id');
+    expect(inbound).toEqual([{ action: 'OPT_OUT', customers: 1 }, { action: 'IGNORED', customers: 0 }]);
+    const audit = await dbAs('BOA-ML', `SELECT actor FROM audit_log WHERE action = 'CONSENT_WITHDRAWN' AND actor LIKE 'sms:%'`);
+    expect(audit).toEqual([{ actor: 'sms:+22376123456' }]);
+  });
+
+  it('arrête un envoi en cours', async () => {
+    await call('put', `/customers/${ids['+22376123456']}/marketing-consent`, 'charge-clientele', { optIn: true });
+    const created = await call('post', '/campaigns', 'jatigi-admin', { name: 'Arrêt test', channel: 'WHATSAPP', message: 'Bonjour {prenom}' });
+    await call('post', `/campaigns/${created.body.id}/launch`, 'jatigi-admin');
+    await call('post', `/campaigns/${created.body.id}/send`, 'jatigi-admin');
+    expect((await call('post', `/campaigns/${created.body.id}/cancel-sending`, 'jatigi-admin')).body.skipped).toBeGreaterThan(0);
+    await tick();
+    const c = (await call('get', `/campaigns/${created.body.id}`, 'jatigi-admin')).body;
+    expect(c.send_status).toBe('CANCELLED');
+    expect(c.counts.SENT ?? 0).toBe(0);
   });
 });

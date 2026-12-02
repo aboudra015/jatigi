@@ -173,6 +173,15 @@ export const COLLECTION_ACTION = {
 
 export const CAMPAIGN_CHANNEL = { SMS: 'SMS', WHATSAPP: 'WhatsApp', EMAIL: 'E-mail' } as const;
 
+/** État d'une campagne, de la rédaction à la fin de l'envoi. */
+export function campaignState(c: { status: 'DRAFT' | 'READY'; send_status: 'SENDING' | 'DONE' | 'CANCELLED' | null }) {
+  if (c.status === 'DRAFT') return { label: 'Brouillon', tone: 'muted' };
+  if (c.send_status === 'SENDING') return { label: 'Envoi en cours', tone: 'wait' };
+  if (c.send_status === 'DONE') return { label: 'Envoyée', tone: 'good' };
+  if (c.send_status === 'CANCELLED') return { label: 'Envoi arrêté', tone: 'bad' };
+  return { label: 'Prête à envoyer', tone: 'wait' };
+}
+
 export const POLICY_PRODUCT = {
   AUTO: 'Automobile', HEALTH: 'Santé', HOME: 'Habitation', LIFE_SAVINGS: 'Épargne et retraite',
   LOAN_INSURANCE: 'Assurance emprunteur', TRAVEL: 'Voyage', OTHER: 'Autre',

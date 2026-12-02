@@ -229,6 +229,19 @@ table.bars td, table.bars th { border: 0; padding: 0.4rem 0.5rem 0.4rem 0; verti
 .bar { display: block; height: 0.9rem; min-width: 2px; background: var(--indigo); border-radius: 0 3px 3px 0; }
 .bar-late { background: var(--bad); }
 
+/* Envoi des campagnes */
+code.url { font-size: 0.8rem; word-break: break-all; background: var(--paper); padding: 0.1rem 0.3rem; border-radius: 3px; }
+.send-box { border-left: 4px solid var(--indigo); background: var(--white); padding: 0.75rem 1rem; display: grid; gap: 0.6rem; }
+.send-box p { margin: 0; }
+.progress { display: flex; height: 0.9rem; border-radius: 3px; overflow: hidden; background: var(--line); margin: 0.5rem 0 0.75rem; }
+.progress span { display: block; height: 100%; }
+.seg-delivered { background: var(--good); }
+.seg-sent { background: var(--indigo); }
+.seg-queued { background: #b7c0d4; }
+.seg-failed { background: var(--bad); }
+.seg-skipped { background: var(--ochre); }
+.dot { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 2px; margin-right: 0.45rem; vertical-align: baseline; }
+.progress-legend dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 52rem) {
   .shell { grid-template-columns: 1fr; }
   .side { position: static; height: auto; grid-template-columns: 1fr; }

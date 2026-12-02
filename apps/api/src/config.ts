@@ -28,6 +28,66 @@ export interface AppConfig {
     /** Client Keycloak public utilisé par l'interface web (flux PKCE). */
     webClientId: string;
   };
+  messaging: MessagingConfig;
+}
+
+export type MessagingProvider = 'simulation' | 'twilio' | 'orange';
+
+export interface MessagingConfig {
+  provider: MessagingProvider;
+  /** Adresse publique de l'API, pour les accusés de réception et les réponses des clients. */
+  publicUrl?: string;
+  /** Secret attendu dans l'URL des rappels (simulation, Orange). Twilio est vérifié par sa signature. */
+  webhookToken?: string;
+  ratePerSecond: number;
+  /** Heures sans envoi, heure locale : [début, fin[ ; null = pas de restriction. */
+  quietHours: [number, number] | null;
+  timeZone: string;
+  /** off : pas de boucle d'envoi (tests, instance secondaire). */
+  worker: 'on' | 'off';
+  twilio?: { accountSid: string; authToken: string; smsFrom?: string; messagingServiceSid?: string; whatsappFrom?: string };
+  orange?: { clientId: string; clientSecret: string; senderNumber: string; senderName?: string };
+}
+
+/** « 21-8 » → [21, 8] ; « off » ou vide → null. */
+export function parseQuietHours(v: string | undefined): [number, number] | null {
+  if (v === undefined) return [21, 8];
+  if (!v || v === 'off') return null;
+  const m = /^(\d{1,2})-(\d{1,2})$/.exec(v.trim());
+  if (!m || +m[1] > 23 || +m[2] > 23 || m[1] === m[2]) throw new Error('MESSAGING_QUIET_HOURS doit ressembler à « 21-8 » ou valoir « off ».');
+  return [+m[1], +m[2]];
+}
+
+function loadMessaging(env: NodeJS.ProcessEnv): MessagingConfig {
+  const provider = (env.MESSAGING_PROVIDER ?? 'simulation') as MessagingProvider;
+  if (!['simulation', 'twilio', 'orange'].includes(provider)) throw new Error('MESSAGING_PROVIDER doit valoir simulation, twilio ou orange.');
+  const ratePerSecond = Number(env.MESSAGING_RATE_PER_SECOND ?? 5);
+  if (!(ratePerSecond > 0 && ratePerSecond <= 100)) throw new Error('MESSAGING_RATE_PER_SECOND doit être compris entre 1 et 100.');
+  const webhookToken = env.MESSAGING_WEBHOOK_TOKEN || undefined;
+  if (webhookToken && webhookToken.length < 24) throw new Error('MESSAGING_WEBHOOK_TOKEN doit faire au moins 24 caractères.');
+  const cfg: MessagingConfig = {
+    provider,
+    publicUrl: (env.MESSAGING_PUBLIC_URL || env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '') || undefined,
+    webhookToken,
+    ratePerSecond,
+    quietHours: parseQuietHours(env.MESSAGING_QUIET_HOURS),
+    timeZone: env.MESSAGING_TIMEZONE ?? 'Africa/Bamako',
+    worker: env.MESSAGING_WORKER === 'off' ? 'off' : 'on',
+  };
+  if (provider === 'twilio') {
+    const { TWILIO_ACCOUNT_SID: accountSid, TWILIO_AUTH_TOKEN: authToken } = env;
+    if (!accountSid || !authToken) throw new Error('TWILIO_ACCOUNT_SID et TWILIO_AUTH_TOKEN sont obligatoires avec Twilio.');
+    if (!env.TWILIO_SMS_FROM && !env.TWILIO_MESSAGING_SERVICE_SID && !env.TWILIO_WHATSAPP_FROM) {
+      throw new Error('Twilio : indiquez TWILIO_SMS_FROM, TWILIO_MESSAGING_SERVICE_SID ou TWILIO_WHATSAPP_FROM.');
+    }
+    cfg.twilio = { accountSid, authToken, smsFrom: env.TWILIO_SMS_FROM, messagingServiceSid: env.TWILIO_MESSAGING_SERVICE_SID, whatsappFrom: env.TWILIO_WHATSAPP_FROM };
+  }
+  if (provider === 'orange') {
+    const { ORANGE_CLIENT_ID: clientId, ORANGE_CLIENT_SECRET: clientSecret, ORANGE_SENDER_NUMBER: senderNumber } = env;
+    if (!clientId || !clientSecret || !senderNumber) throw new Error('ORANGE_CLIENT_ID, ORANGE_CLIENT_SECRET et ORANGE_SENDER_NUMBER sont obligatoires avec Orange.');
+    cfg.orange = { clientId, clientSecret, senderNumber: senderNumber.replace(/^\+|^00/, ''), senderName: env.ORANGE_SENDER_NAME || undefined };
+  }
+  return cfg;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -74,6 +134,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       devToken,
       webClientId: env.KEYCLOAK_WEB_CLIENT_ID ?? 'jatigi-web',
     },
+    messaging: loadMessaging(env),
   };
 }
 

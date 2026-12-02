@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { Principal } from '../auth/auth.types';
 import { UUID } from '../common/body';
 import { DbService } from '../db/db.service';
+import { MessagingService } from '../messaging/messaging.service';
 
 export const CHANNELS = ['SMS', 'WHATSAPP', 'EMAIL'] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -64,7 +65,7 @@ function targetQuery(channel: Channel, f: CampaignFilters, requireConsent = true
 
 @Injectable()
 export class CampaignsService {
-  constructor(private readonly db: DbService, private readonly audit: AuditService) {}
+  constructor(private readonly db: DbService, private readonly audit: AuditService, private readonly messaging: MessagingService) {}
 
   /** Nombre de clients touchés et ceux exclus faute de consentement, avant de créer la campagne. */
   async preview(p: Principal, channel: Channel, filters: CampaignFilters) {
@@ -95,7 +96,11 @@ export class CampaignsService {
   async list(p: Principal) {
     return this.db.withInstitution(p.institutionId, async (c) =>
       (await c.query(
-        `SELECT id, name, channel, status, recipients_count, created_by, created_at, launched_at FROM campaigns ORDER BY created_at DESC LIMIT 200`,
+        `SELECT k.id, k.name, k.channel, k.status, k.recipients_count, k.created_by, k.created_at, k.launched_at, k.send_status, k.provider,
+                (SELECT count(*)::int FROM campaign_recipients r WHERE r.campaign_id = k.id AND r.status = 'DELIVERED') AS delivered,
+                (SELECT count(*)::int FROM campaign_recipients r WHERE r.campaign_id = k.id AND r.status IN ('SENT', 'DELIVERED')) AS sent,
+                (SELECT count(*)::int FROM campaign_recipients r WHERE r.campaign_id = k.id AND r.status = 'FAILED') AS failed
+         FROM campaigns k ORDER BY k.created_at DESC LIMIT 200`,
       )).rows,
     );
   }
@@ -171,6 +176,6 @@ export class CampaignsService {
     const row = (await c.query('SELECT * FROM campaigns WHERE id = $1', [id])).rows[0];
     if (!row) throw new NotFoundException('Campagne introuvable.');
     delete row.institution_id;
-    return row;
+    return { ...row, ...(await this.messaging.progress(c, id)) };
   }
 }

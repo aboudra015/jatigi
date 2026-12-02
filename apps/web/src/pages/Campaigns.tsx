@@ -1,44 +1,38 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { api, Campaign } from '../api';
-import { CAMPAIGN_CHANNEL, moment } from '../format';
+import { Link, useNavigate } from 'react-router-dom';
+import { api, Campaign, MessagingInfo } from '../api';
+import { CAMPAIGN_CHANNEL, campaignState, moment } from '../format';
 import { hasRole, loadSession } from '../session';
 
 const LIMIT = { SMS: 459, WHATSAPP: 1000, EMAIL: 5000 } as const;
 const codes = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
 
-/** Campagnes : ciblage des clients consentants, lancement, export vers le prestataire d'envoi. */
+/** Fichier des destinataires pour un prestataire externe (téléchargement authentifié). */
+export async function downloadRecipients(c: Campaign) {
+  const s = loadSession();
+  const headers: Record<string, string> = {};
+  if (s?.kind === 'keycloak' && s.accessToken) headers.Authorization = `Bearer ${s.accessToken}`;
+  if (s?.kind === 'dev') {
+    Object.assign(headers, { 'x-dev-user': s.username, 'x-dev-institution': s.institution, 'x-dev-roles': s.roles.join(',') });
+    if (s.devToken) headers['x-dev-token'] = s.devToken;
+  }
+  const res = await fetch(`/api/v1/campaigns/${c.id}/recipients.csv`, { headers });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? `Erreur ${res.status}`);
+  const url = URL.createObjectURL(await res.blob());
+  Object.assign(document.createElement('a'), { href: url, download: `campagne_${c.name.replace(/[^\p{L}\p{N}]+/gu, '_')}.csv` }).click();
+  URL.revokeObjectURL(url);
+}
+
+/** Campagnes : ciblage des clients consentants, préparation, envoi par la passerelle ou par fichier. */
 export function Campaigns() {
   const isAdmin = hasRole(loadSession(), 'jatigi-admin');
+  const navigate = useNavigate();
   const [list, setList] = useState<Campaign[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = () => api<Campaign[]>('/campaigns').then(setList, (e: Error) => setError(e.message));
-  useEffect(() => { load(); }, []);
-
-  async function launch(id: string) {
-    setError(null);
-    try {
-      await api(`/campaigns/${id}/launch`, { method: 'POST' });
-      load();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  async function download(c: Campaign) {
-    const s = loadSession();
-    const headers: Record<string, string> = {};
-    if (s?.kind === 'keycloak' && s.accessToken) headers.Authorization = `Bearer ${s.accessToken}`;
-    if (s?.kind === 'dev') {
-      Object.assign(headers, { 'x-dev-user': s.username, 'x-dev-institution': s.institution, 'x-dev-roles': s.roles.join(',') });
-      if (s.devToken) headers['x-dev-token'] = s.devToken;
-    }
-    const res = await fetch(`/api/v1/campaigns/${c.id}/recipients.csv`, { headers });
-    if (!res.ok) return setError((await res.json().catch(() => null))?.message ?? `Erreur ${res.status}`);
-    const url = URL.createObjectURL(await res.blob());
-    Object.assign(document.createElement('a'), { href: url, download: `campagne_${c.name.replace(/[^\p{L}\p{N}]+/gu, '_')}.csv` }).click();
-    URL.revokeObjectURL(url);
-  }
+  const [gw, setGw] = useState<MessagingInfo | null>(null);
+  useEffect(() => { load(); api<MessagingInfo>('/messaging').then(setGw, () => setGw(null)); }, []);
 
   return (
     <>
@@ -48,24 +42,24 @@ export function Campaigns() {
       </header>
       <p className="muted">Seuls les clients qui ont donné leur consentement aux messages commerciaux sont ciblés. Le consentement se recueille sur la fiche client.</p>
       {error && <p className="notice notice-bad">{error}</p>}
-      {creating && <CampaignForm onCancel={() => setCreating(false)} onCreated={() => { setCreating(false); load(); }} />}
+      {creating && <CampaignForm onCancel={() => setCreating(false)} onCreated={(id) => navigate(`/campagnes/${id}`)} />}
       {list?.length === 0 && !creating && <div className="empty"><p>Aucune campagne pour l’instant.</p></div>}
       {list && list.length > 0 && (
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th scope="col">Campagne</th><th scope="col">Canal</th><th scope="col">Statut</th><th scope="col" className="num">Destinataires</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
+              <tr><th scope="col">Campagne</th><th scope="col">Canal</th><th scope="col">État</th><th scope="col" className="num">Destinataires</th><th scope="col" className="num">Remis</th></tr>
             </thead>
             <tbody>
               {list.map((c) => (
                 <tr key={c.id}>
-                  <td><strong>{c.name}</strong><span className="sub">créée par {c.created_by}, {moment(c.created_at)}</span></td>
+                  <td><Link className="row-link" to={`/campagnes/${c.id}`}>{c.name}</Link><span className="sub">créée par {c.created_by}, {moment(c.created_at)}</span></td>
                   <td>{CAMPAIGN_CHANNEL[c.channel]}</td>
-                  <td><span className={`tag tag-${c.status === 'READY' ? 'good' : 'wait'}`}>{c.status === 'READY' ? 'Lancée' : 'Brouillon'}</span></td>
+                  <td><span className={`tag tag-${campaignState(c).tone}`}>{campaignState(c).label}</span></td>
                   <td className="num">{c.recipients_count ?? '—'}</td>
-                  <td className="nowrap">
-                    {isAdmin && c.status === 'DRAFT' && <button type="button" className="secondary" onClick={() => launch(c.id)}>Lancer</button>}
-                    {isAdmin && c.status === 'READY' && <button type="button" className="secondary" onClick={() => download(c)}>Fichier pour l’envoi</button>}
+                  <td className="num nowrap">
+                    {c.send_status ? `${c.delivered ?? 0}` : '—'}
+                    {c.send_status && (c.failed ?? 0) > 0 && <span className="sub negative">{c.failed} échec{(c.failed ?? 0) > 1 ? 's' : ''}</span>}
                   </td>
                 </tr>
               ))}
@@ -73,11 +67,27 @@ export function Campaigns() {
           </table>
         </div>
       )}
+      {isAdmin && gw && (
+        <section className="panel spaced" aria-labelledby="passerelle">
+          <h2 id="passerelle">Passerelle d’envoi</h2>
+          <p>
+            <strong>{gw.label}</strong> : {gw.channels.map((ch) => CAMPAIGN_CHANNEL[ch]).join(' et ')}, {gw.ratePerSecond} message{gw.ratePerSecond > 1 ? 's' : ''} par seconde
+            {gw.quietHours ? `, aucun envoi entre ${gw.quietHours[0]} h et ${gw.quietHours[1]} h (${gw.timeZone})` : ''}.
+            {gw.inbound ? ' Les réponses STOP ou ARRÊT désinscrivent le client automatiquement.' : ' Cette passerelle ne transmet pas les réponses : les désinscriptions se font sur la fiche client.'}
+          </p>
+          {gw.webhooks ? (
+            <dl className="facts">
+              <dt>Accusés de réception</dt><dd><code className="url">{gw.webhooks.status}</code></dd>
+              {gw.webhooks.inbound && (<><dt>Réponses des clients</dt><dd><code className="url">{gw.webhooks.inbound}</code></dd></>)}
+            </dl>
+          ) : <p className="muted small">Adresses de rappel indisponibles : définissez MESSAGING_PUBLIC_URL et MESSAGING_WEBHOOK_TOKEN.</p>}
+        </section>
+      )}
     </>
   );
 }
 
-function CampaignForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: () => void }) {
+function CampaignForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState('');
   const [channel, setChannel] = useState<keyof typeof LIMIT>('SMS');
   const [message, setMessage] = useState('Bonjour {prenom}, ');
@@ -104,8 +114,8 @@ function CampaignForm({ onCancel, onCreated }: { onCancel: () => void; onCreated
     e.preventDefault();
     setError(null);
     try {
-      await api('/campaigns', json({ name, channel, message, filters: filters() }));
-      onCreated();
+      const created = await api<Campaign>('/campaigns', json({ name, channel, message, filters: filters() }));
+      onCreated(created.id);
     } catch (err) {
       setError((err as Error).message);
     }

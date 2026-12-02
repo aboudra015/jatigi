@@ -33,6 +33,11 @@ services:
           property: host
       - key: KEYCLOAK_AUDIENCE
         value: jatigi-api
+      # Envoi des campagnes. simulation : aucun message ne part ; twilio ou orange avec leurs identifiants.
+      - key: MESSAGING_PROVIDER
+        value: simulation
+      - key: MESSAGING_WEBHOOK_TOKEN
+        generateValue: true
       - key: IMPORT_MODE
         value: inline
       - key: IMPORT_DIR

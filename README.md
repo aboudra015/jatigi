@@ -5,8 +5,30 @@
 Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
 Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 
-Ce dépôt contient les **sprints 0 à 7** : le MVP de la feuille de route, les modules V2 crédit, recouvrement, campagnes, assurance et bancassurance, et le tableau de pilotage : socle technique, modèle client, connecteur
+Ce dépôt contient les **sprints 0 à 8** : le MVP de la feuille de route, les modules V2 crédit, recouvrement, campagnes (avec envoi direct), assurance et bancassurance, et le tableau de pilotage : socle technique, modèle client, connecteur
 fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, réclamations, portefeuille et ventes.
+
+## Envoi direct des campagnes (sprint 8)
+
+Une campagne passe par trois étapes : **brouillon**, **prête** (destinataires consentants et messages figés),
+puis **envoi** par la passerelle configurée (`MESSAGING_PROVIDER`), ou export du fichier pour un autre prestataire.
+
+| Passerelle | Canaux | Réponses STOP | Accusés de réception |
+|---|---|---|---|
+| `simulation` (défaut de la démo) | SMS, WhatsApp | oui (rappel de test) | automatiques ; les numéros finissant par 99 échouent |
+| `twilio` | SMS, WhatsApp | oui | oui, rappels signés (X-Twilio-Signature) |
+| `orange` (Orange SMS API, dont SMS Mali) | SMS | non : désinscription sur la fiche client | oui (`receiptRequest`, à valider avec le contrat) |
+
+- Boucle d'envoi dans l'API : lots verrouillés (`FOR UPDATE SKIP LOCKED`, pas de doublon entre instances), débit
+  `MESSAGING_RATE_PER_SECOND`, plage sans envoi `MESSAGING_QUIET_HOURS` (21 h – 8 h par défaut, heure de Bamako).
+- Le consentement est revérifié au moment de l'envoi ; erreurs temporaires (429, 5xx, réseau) réessayées trois fois ;
+  un message interrompu par un redémarrage n'est pas renvoyé (risque de doublon), il est marqué en échec.
+- Rappels : `POST /api/v1/messaging/<code institution>/status` et `/inbound`, authentifiés par la signature Twilio ou
+  par `?token=MESSAGING_WEBHOOK_TOKEN`. Les adresses exactes s'affichent sur l'écran Campagnes (administrateur).
+- Réponse STOP, ARRÊT, STOP PUB, DÉSABONNER… : consentement retiré pour tous les clients de ce numéro, messages en
+  file annulés, trace dans le journal d'audit et dans `inbound_messages`.
+- Une passerelle par déploiement pour l'instant ; les identifiants propres à chaque institution viendront avec
+  l'administration des institutions.
 
 ## Tableau de pilotage (sprint 7)
 
@@ -142,6 +164,9 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 | POST / GET | `/api/v1/claims?filter=open\|closed\|all`, `/api/v1/claims/:id`, `/notes` | chargé, admin, gestionnaire sinistres |
 | POST | `/api/v1/claims/:id/review`, `/decision`, `/settle` | gestionnaire sinistres |
 | GET | `/api/v1/dashboard?branch=`, `/api/v1/dashboard/branches` | admin, conformité |
+| GET | `/api/v1/messaging` (passerelle, adresses de rappel) | admin, conformité |
+| POST | `/api/v1/campaigns/:id/send`, `/cancel-sending` | admin |
+| POST | `/api/v1/messaging/:institution/status`, `/inbound` (rappels des passerelles) | public, signé |
 | POST / GET / PATCH | `/api/v1/opportunities`, `/api/v1/opportunities/:id`, `/api/v1/opportunities/summary` | chargé, admin (écriture) ; tous (lecture) |
 
 ## Connecteurs
@@ -207,10 +232,10 @@ il lui faut davantage de mémoire en production.
 
 ```bash
 cd apps/api
-npm test                       # 25 tests unitaires, sans dépendance
+npm test                       # 33 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 56 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm run test:e2e               # 62 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
 ```
 
 Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
@@ -227,7 +252,7 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 - Un import interrompu en cours de traitement reste au statut `RUNNING` ; la reprise automatique est à faire.
 - Import ligne par ligne : suffisant pour des milliers de lignes, à optimiser (lots) pour les gros arrêtés.
-- Envoi direct des campagnes (connecteur de passerelle) à brancher.
+- Envoi des campagnes par e-mail : export de fichier uniquement (pas de routeur e-mail branché).
 - Assurance : les polices et primes sont saisies dans Jatigi ; l'import depuis le système de gestion de l'assureur
   (connecteur fichier `policies`) et le calcul des commissions réelles par encaissement restent à faire.
 

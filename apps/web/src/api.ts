@@ -235,6 +235,31 @@ export interface Campaign {
   created_by: string;
   created_at: string;
   launched_at: string | null;
+  send_status: 'SENDING' | 'DONE' | 'CANCELLED' | null;
+  provider: string | null;
+  sent?: number;
+  delivered?: number;
+  failed?: number;
+  send_started_at?: string | null;
+  send_started_by?: string | null;
+  send_finished_at?: string | null;
+  counts?: Partial<Record<RecipientStatus, number>>;
+  failures?: { address: string; error: string | null; customer_name: string; customer_id: string }[];
+}
+
+export type RecipientStatus = 'PENDING' | 'QUEUED' | 'SENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'SKIPPED';
+
+export interface MessagingInfo {
+  provider: string;
+  label: string;
+  simulated: boolean;
+  channels: ('SMS' | 'WHATSAPP')[];
+  inbound: boolean;
+  ratePerSecond: number;
+  quietHours: [number, number] | null;
+  timeZone: string;
+  quietNow: boolean;
+  webhooks: { status: string; inbound: string | null } | null;
 }
 
 export interface Intermediary {
