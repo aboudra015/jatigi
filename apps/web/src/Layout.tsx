@@ -24,6 +24,7 @@ export function Layout() {
           <p className="brand">Jatigi</p>
           <p className="brand-line">Chaque client est un hôte</p>
           <nav aria-label="Navigation principale">
+            {hasRole(session, 'jatigi-admin', 'conformite') && <NavLink to="/pilotage">Pilotage</NavLink>}
             {hasRole(session, 'charge-clientele', 'jatigi-admin') && <NavLink to="/portefeuille">Mon portefeuille</NavLink>}
             <NavLink to="/clients">Clients</NavLink>
             <NavLink to="/ventes">Ventes</NavLink>

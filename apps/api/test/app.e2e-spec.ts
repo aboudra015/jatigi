@@ -641,3 +641,43 @@ describe('sprint 6 — assurance et bancassurance', () => {
     expect((await call('get', '/intermediaries', 'charge-clientele', undefined, 'AUTRE-ML')).body).toEqual([]);
   });
 });
+
+describe('sprint 7 — tableau de pilotage', () => {
+  const get = async (path: string, role: string, institution = 'BOA-ML') =>
+    request(app.getHttpServer()).get(`/api/v1${path}`).set('Authorization', await as(institution, role));
+
+  it('réserve le tableau de pilotage à la direction (admin, conformité)', async () => {
+    expect((await get('/dashboard', 'charge-clientele')).status).toBe(403);
+    expect((await get('/dashboard', 'conformite')).status).toBe(200);
+  });
+
+  it('agrège chaque domaine et compare les agences', async () => {
+    const d = (await get('/dashboard', 'jatigi-admin')).body;
+    const total = (await dbAs('BOA-ML', 'SELECT count(*)::int AS n FROM customers'))[0].n;
+    expect(d.customers.total).toBe(total);
+    expect(d.branches.reduce((s: number, b: { customers: number }) => s + b.customers, 0)).toBe(total);
+    expect(d.insurance.active).toBeGreaterThanOrEqual(2);
+    expect(d.insurance.uninsured_loans).toBe(0);
+    // 30 000 par mois (360 000) + 1 500 par mois (18 000) ; 420 000 réglés dans l'année.
+    expect(d.insurance).toMatchObject({ annual_premiums: '378000.00', settled_year: '420000.00', loss_ratio: 111.1 });
+    expect(d.collections.amount).toBe(d.collections.buckets.reduce((s: number, b: { amount: string }) => s + Number(b.amount), 0).toFixed(2));
+    expect(d.collections.buckets.map((b: { bucket: string }) => b.bucket)).toEqual(['1-30', '31-60', '61-90', '90+']);
+  });
+
+  it('filtre par agence sans mélanger les chiffres', async () => {
+    const all = (await get('/dashboard', 'jatigi-admin')).body;
+    const codes: string[] = (await get('/dashboard/branches', 'jatigi-admin')).body;
+    expect(codes.length).toBe(all.branches.length);
+    const first = all.branches[0];
+    const one = (await get(`/dashboard?branch=${encodeURIComponent(first.branch)}`, 'jatigi-admin')).body;
+    expect(one.customers.total).toBe(first.customers);
+    expect(one.customers.deposits).toBe(first.deposits);
+    expect(one.branches).toEqual([]);
+  });
+
+  it('ne montre rien d’une autre institution', async () => {
+    const d = (await get('/dashboard', 'jatigi-admin', 'AUTRE-ML')).body;
+    expect(d.insurance.active).toBe(0);
+    expect(d.insurance.settled_year).toBe('0');
+  });
+});

@@ -26,6 +26,11 @@ services:
           type: web
           name: jatigi-keycloak
           property: hostport
+      - key: KEYCLOAK_HOST
+        fromService:
+          type: web
+          name: jatigi-keycloak
+          property: host
       - key: KEYCLOAK_AUDIENCE
         value: jatigi-api
       - key: IMPORT_MODE

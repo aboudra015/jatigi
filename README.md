@@ -5,8 +5,21 @@
 Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
 Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 
-Ce dépôt contient les **sprints 0 à 6** : le MVP de la feuille de route et les modules V2 crédit, recouvrement, campagnes, assurance et bancassurance : socle technique, modèle client, connecteur
+Ce dépôt contient les **sprints 0 à 7** : le MVP de la feuille de route, les modules V2 crédit, recouvrement, campagnes, assurance et bancassurance, et le tableau de pilotage : socle technique, modèle client, connecteur
 fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, réclamations, portefeuille et ventes.
+
+## Tableau de pilotage (sprint 7)
+
+Écran **Pilotage** (administrateur et conformité, page d'accueil de ces rôles), pour toute l'institution ou une agence :
+- **À traiter** : réclamations hors délai, promesses non tenues, polices à renouveler, primes à encaisser, crédits accordés
+  sans assurance emprunteur, demandes de crédit en attente, dossiers KYC à revoir ; chaque ligne mène à la liste concernée.
+- **Indicateurs** : clientèle (clients, dépôts, risque, consentement), ventes et crédit (opportunités, gains du mois, taux
+  de réussite et d'accord sur 90 jours, délai de décision), assurance (polices, primes annuelles, sinistres ouverts,
+  sinistralité simplifiée), qualité de service (réclamations traitées dans le délai).
+- **Impayés** par ancienneté et **comparatif des agences** (clients, dépôts, opportunités, crédits accordés dans l'année,
+  impayés, polices, réclamations ouvertes).
+
+Les chiffres sont calculés à la demande, sous la RLS : chaque institution ne voit que les siens.
 
 ## Assurance et bancassurance (sprint 6)
 
@@ -128,6 +141,7 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 | POST | `/api/v1/loan-applications/:id/insurance` ; GET `/api/v1/bancassurance/opportunities` | chargé, admin |
 | POST / GET | `/api/v1/claims?filter=open\|closed\|all`, `/api/v1/claims/:id`, `/notes` | chargé, admin, gestionnaire sinistres |
 | POST | `/api/v1/claims/:id/review`, `/decision`, `/settle` | gestionnaire sinistres |
+| GET | `/api/v1/dashboard?branch=`, `/api/v1/dashboard/branches` | admin, conformité |
 | POST / GET / PATCH | `/api/v1/opportunities`, `/api/v1/opportunities/:id`, `/api/v1/opportunities/summary` | chargé, admin (écriture) ; tous (lecture) |
 
 ## Connecteurs
@@ -193,10 +207,10 @@ il lui faut davantage de mémoire en production.
 
 ```bash
 cd apps/api
-npm test                       # 22 tests unitaires, sans dépendance
+npm test                       # 25 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 52 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm run test:e2e               # 56 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
 ```
 
 Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
