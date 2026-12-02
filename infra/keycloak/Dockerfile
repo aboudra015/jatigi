@@ -8,7 +8,8 @@ FROM quay.io/keycloak/keycloak:26.4.0
 COPY --from=build /opt/keycloak/ /opt/keycloak/
 COPY jatigi-realm.json /opt/keycloak/data/import/jatigi-realm.json
 COPY render-start.sh /opt/keycloak/render-start.sh
-# Petite instance (512 Mo) : tas limité à 65 % de la mémoire.
-ENV JAVA_OPTS_KC_HEAP="-XX:InitialRAMPercentage=20 -XX:MaxRAMPercentage=65" \
+# Petite instance (512 Mo) : options JVM resserrées, mesurées à ~390 Mo après import du realm et connexion.
+# Remplacent toutes les options par défaut de kc.sh (les --add-opens restent ajoutés par le script).
+ENV JAVA_OPTS="-Xms64m -Xmx224m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:TieredStopAtLevel=1 -Xss512k -XX:MaxDirectMemorySize=32m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/urandom" \
     KC_HTTP_ENABLED=true KC_PROXY_HEADERS=xforwarded KC_DB_SCHEMA=keycloak
 ENTRYPOINT ["/bin/sh", "/opt/keycloak/render-start.sh"]
