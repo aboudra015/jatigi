@@ -1,0 +1,57 @@
+/** Configuration lue une seule fois depuis l'environnement. */
+export type AuthMode = 'keycloak' | 'dev';
+export type ImportMode = 'queue' | 'inline';
+
+export interface AppConfig {
+  nodeEnv: string;
+  port: number;
+  databaseUrl: string;
+  redisUrl?: string;
+  importMode: ImportMode;
+  importDir: string;
+  maxUploadBytes: number;
+  auth: {
+    mode: AuthMode;
+    issuer?: string;
+    audience?: string;
+    jwksUrl?: string;
+    institutionClaim: string;
+  };
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const nodeEnv = env.NODE_ENV ?? 'development';
+  const mode = (env.AUTH_MODE ?? 'keycloak') as AuthMode;
+  if (mode !== 'keycloak' && mode !== 'dev') throw new Error(`AUTH_MODE inconnu : ${mode}`);
+  if (mode === 'dev' && nodeEnv === 'production') {
+    throw new Error('AUTH_MODE=dev est interdit en production.');
+  }
+  const databaseUrl = env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('DATABASE_URL est obligatoire.');
+
+  const importMode = (env.IMPORT_MODE ?? (env.REDIS_URL ? 'queue' : 'inline')) as ImportMode;
+  if (importMode === 'queue' && !env.REDIS_URL) throw new Error('IMPORT_MODE=queue exige REDIS_URL.');
+
+  const issuer = env.KEYCLOAK_ISSUER;
+  if (mode === 'keycloak' && !issuer) throw new Error('KEYCLOAK_ISSUER est obligatoire en mode keycloak.');
+
+  return {
+    nodeEnv,
+    port: Number(env.PORT ?? 3000),
+    databaseUrl,
+    redisUrl: env.REDIS_URL,
+    importMode,
+    importDir: env.IMPORT_DIR ?? '/tmp/jatigi-imports',
+    maxUploadBytes: Number(env.MAX_UPLOAD_MB ?? 50) * 1024 * 1024,
+    auth: {
+      mode,
+      issuer,
+      audience: env.KEYCLOAK_AUDIENCE,
+      // Keycloak publie ses clés à cette adresse par défaut.
+      jwksUrl: env.KEYCLOAK_JWKS_URL ?? (issuer ? `${issuer}/protocol/openid-connect/certs` : undefined),
+      institutionClaim: env.KEYCLOAK_INSTITUTION_CLAIM ?? 'institution',
+    },
+  };
+}
+
+export const APP_CONFIG = Symbol('APP_CONFIG');

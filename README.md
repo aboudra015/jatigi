@@ -1,0 +1,105 @@
+# Jatigi — CRM pour banques et assurances de l'UEMOA
+
+> « Chaque client est un hôte. »
+
+Jatigi est un CRM qui se branche sur le SIB existant d'une banque, d'un assureur ou d'un SFD, sans le remplacer.
+Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
+
+Ce dépôt contient le **sprint 0** : le socle technique, le modèle client et le premier connecteur fichier.
+
+## Ce que fait le sprint 0
+
+| Brique | Contenu |
+| --- | --- |
+| API | NestJS + TypeScript, préfixe `/api/v1`, santé sur `/health` |
+| Base de données | PostgreSQL 16, migrations SQL versionnées |
+| Isolation | Row Level Security PostgreSQL : chaque institution ne voit que ses données, même en cas de bug applicatif |
+| Authentification | Jetons Keycloak (signature, émetteur, audience) ; rôles `jatigi-admin`, `charge-clientele`, `conformite` |
+| Modèle client | Clients (personnes physiques et morales), comptes, statut KYC, niveau de risque |
+| Connecteur fichier | Import des arrêtés de fin de journée, correspondance des colonnes déclarative, contrôle ligne par ligne |
+| Idempotence | Un fichier déjà importé (même empreinte SHA-256) n'est jamais retraité ; un arrêté ancien n'écrase pas un plus récent |
+| Traitement | En file Redis/BullMQ avec un worker, ou immédiat (`IMPORT_MODE=inline`, outil en ligne de commande) |
+| Audit | Chaque import et chaque consultation de fiche client est tracé ; journal non modifiable par l'API |
+
+### API disponible
+
+| Méthode | Route | Rôles |
+| --- | --- | --- |
+| GET | `/health` | public |
+| GET | `/api/v1/customers?q=&page=&pageSize=` | chargé de clientèle, conformité, admin |
+| GET | `/api/v1/customers/:id` (fiche + comptes, consultation tracée) | chargé de clientèle, conformité, admin |
+| GET | `/api/v1/imports/connectors` | admin |
+| POST | `/api/v1/imports/:connecteur/:jeu` (champ `file`, jeu = `customers` ou `accounts`) | admin |
+| GET | `/api/v1/imports/:id` | admin, conformité |
+
+## Connecteurs
+
+- `generique` : format documenté de Jatigi (UTF-8, `;`, colonnes au nom des champs).
+- `amplitude-exemple` : **format fictif** inspiré d'un arrêté de fin de journée (Latin-1, `;`, dates JJ/MM/AAAA, montants à virgule).
+  Il ne reproduit pas un export réel d'Amplitude. Il sera remplacé par le format réel fourni par la DSI de BOA-Mali ;
+  seul `apps/api/src/imports/connectors.ts` changera.
+
+Les fichiers d'exemple (données inventées, avec des erreurs volontaires) sont dans `apps/api/samples/`.
+
+## Démarrer en local
+
+Prérequis : Docker, ou Node 22 + PostgreSQL 16 + Redis 7.
+
+```bash
+cp .env.example .env            # puis remplacer les mots de passe
+docker compose up -d postgres redis keycloak
+docker compose run --rm migrate
+docker compose exec -T postgres psql -U jatigi_owner -d jatigi < infra/postgres/seed-demo.sql
+docker compose up -d api worker
+```
+
+Obtenir un jeton de démonstration (utilisateur `admin.boa`, mot de passe `Demo-Jatigi-2026`, à changer) puis importer :
+
+```bash
+TOKEN=$(curl -s -d client_id=jatigi-web -d grant_type=password -d username=admin.boa -d password=Demo-Jatigi-2026 \
+  http://localhost:8080/realms/jatigi/protocol/openid-connect/token | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" -F file=@apps/api/samples/amplitude-exemple_CLIENTS_20261201.csv \
+  http://localhost:3000/api/v1/imports/amplitude-exemple/customers
+```
+
+Import en ligne de commande (palier Essentiel, après un dépôt SFTP) :
+
+```bash
+cd apps/api
+npm run import -- --institution BOA-ML --connector amplitude-exemple --dataset customers --file CLIENTS_20261201.csv
+```
+
+## Tests
+
+```bash
+cd apps/api
+npm test                       # 7 tests unitaires, sans dépendance
+DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
+DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
+npm run test:e2e               # 16 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+```
+
+Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
+et qu'une connexion applicative sans institution ne lit aucune ligne.
+
+## Sécurité : points d'attention
+
+- Les rôles PostgreSQL `jatigi_owner` et `jatigi_app` ne doivent **jamais** être superutilisateurs : un superutilisateur contourne la RLS.
+- `AUTH_MODE=dev` (en-têtes `x-dev-*`) est refusé au démarrage si `NODE_ENV=production`.
+- Le fichier `infra/keycloak/jatigi-realm.json` est une configuration de démonstration ; il n'a pas encore été testé contre un Keycloak réel.
+- Les fichiers importés sont conservés dans `IMPORT_DIR` (droits 600) ; leur durée de conservation reste à définir avec la conformité.
+
+## Limites connues (prochains sprints)
+
+- Un import interrompu en cours de traitement reste au statut `RUNNING` ; la reprise automatique est à faire.
+- Import ligne par ligne : suffisant pour des milliers de lignes, à optimiser (lots) pour les gros arrêtés.
+- Pas encore d'interface web (sprint 1), ni de module KYC, ventes ou réclamations.
+
+## Arborescence
+
+```
+apps/api/            API NestJS, worker d'import, migrations, tests, fichiers d'exemple
+infra/postgres/      Création des rôles, données de démonstration
+infra/keycloak/      Realm Keycloak de démonstration
+docker-compose.yml   Environnement local complet
+```

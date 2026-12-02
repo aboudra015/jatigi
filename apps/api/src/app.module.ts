@@ -1,0 +1,66 @@
+import { DynamicModule, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { MulterModule } from '@nestjs/platform-express';
+import { JWTVerifyGetKey } from 'jose';
+import { memoryStorage } from 'multer';
+import { AuditService } from './audit/audit.service';
+import { AuthGuard } from './auth/auth.guard';
+import { JWKS_RESOLVER, TokenVerifier } from './auth/token-verifier';
+import { APP_CONFIG, AppConfig, loadConfig } from './config';
+import { CustomersController } from './customers/customers.controller';
+import { CustomersService } from './customers/customers.service';
+import { DbService } from './db/db.service';
+import { HealthController } from './health.controller';
+import { FileImporter } from './imports/file-importer.service';
+import { ImportQueue } from './imports/import-queue';
+import { ImportsController } from './imports/imports.controller';
+import { ImportsService } from './imports/imports.service';
+import { InstitutionsService } from './institutions/institutions.service';
+
+export interface AppModuleOptions {
+  config?: AppConfig;
+  /** Tests uniquement : clés de signature à utiliser à la place de celles de Keycloak. */
+  jwks?: JWTVerifyGetKey;
+}
+
+/** Services partagés par l'API et par le worker d'import. */
+export function coreProviders(config: AppConfig, jwks?: JWTVerifyGetKey) {
+  return [
+    { provide: APP_CONFIG, useValue: config },
+    { provide: JWKS_RESOLVER, useValue: jwks ?? null },
+    DbService,
+    AuditService,
+    InstitutionsService,
+    FileImporter,
+  ];
+}
+
+@Module({})
+export class AppModule {
+  static register(options: AppModuleOptions = {}): DynamicModule {
+    const config = options.config ?? loadConfig();
+    return {
+      module: AppModule,
+      imports: [
+        MulterModule.register({ storage: memoryStorage(), limits: { fileSize: config.maxUploadBytes, files: 1 } }),
+      ],
+      controllers: [HealthController, CustomersController, ImportsController],
+      providers: [
+        ...coreProviders(config, options.jwks),
+        TokenVerifier,
+        ImportQueue,
+        ImportsService,
+        CustomersService,
+        { provide: APP_GUARD, useClass: AuthGuard },
+      ],
+    };
+  }
+}
+
+/** Module du worker et de l'outil en ligne de commande : pas de HTTP, pas d'authentification. */
+@Module({})
+export class WorkerModule {
+  static register(config: AppConfig = loadConfig()): DynamicModule {
+    return { module: WorkerModule, providers: [...coreProviders(config), ImportQueue, ImportsService] };
+  }
+}
