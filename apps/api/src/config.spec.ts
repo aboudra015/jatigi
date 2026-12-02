@@ -1,4 +1,4 @@
-import { loadConfig } from './config';
+import { chooseProvider, loadConfig } from './config';
 
 const base = { DATABASE_URL: 'postgres://x', AUTH_MODE: 'dev' };
 
@@ -24,5 +24,16 @@ describe('loadConfig', () => {
 
   it('passe en import immédiat sans Redis', () => {
     expect(loadConfig(base).importMode).toBe('inline');
+  });
+});
+
+describe('choix de la passerelle d’envoi', () => {
+  it('prend celle dont les identifiants sont présents, sinon la simulation', () => {
+    expect(chooseProvider({})).toBe('simulation');
+    expect(chooseProvider({ TWILIO_ACCOUNT_SID: 'AC1' })).toBe('twilio');
+    expect(chooseProvider({ ORANGE_CLIENT_ID: 'x' })).toBe('orange');
+    expect(chooseProvider({ MESSAGING_PROVIDER: 'simulation', TWILIO_ACCOUNT_SID: 'AC1' })).toBe('simulation');
+    expect(() => chooseProvider({ TWILIO_ACCOUNT_SID: 'AC1', ORANGE_CLIENT_ID: 'x' })).toThrow('précisez MESSAGING_PROVIDER');
+    expect(() => loadConfig({ DATABASE_URL: 'postgres://x', AUTH_MODE: 'dev', TWILIO_ACCOUNT_SID: 'AC1' })).toThrow('TWILIO_AUTH_TOKEN');
   });
 });

@@ -11,12 +11,23 @@ fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, r
 ## Envoi direct des campagnes (sprint 8)
 
 Une campagne passe par trois étapes : **brouillon**, **prête** (destinataires consentants et messages figés),
-puis **envoi** par la passerelle configurée (`MESSAGING_PROVIDER`), ou export du fichier pour un autre prestataire.
+puis **envoi** par la passerelle configurée, ou export du fichier pour un autre prestataire.
+
+Choix retenu : **Twilio sur la plateforme de test**, **Orange SMS API en production**. Avec `MESSAGING_PROVIDER=auto`
+(défaut), l'API prend la passerelle dont les identifiants sont renseignés (`TWILIO_*` ou `ORANGE_*`), la simulation sinon.
+
+Twilio sur la plateforme de test :
+1. Dans l'onglet *Environment* de `jatigi-api-nc5x`, renseigner `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` et
+   l'expéditeur : `TWILIO_MESSAGING_SERVICE_SID` (recommandé) ou `TWILIO_SMS_FROM`, et `TWILIO_WHATSAPP_FROM` pour WhatsApp.
+2. Déclarer chez Twilio l'adresse « Réponses des clients » affichée sur l'écran Campagnes (numéro WhatsApp ou service
+   de messagerie). Les accusés de réception n'ont rien à configurer : l'adresse part avec chaque message.
+3. Limites à connaître : un compte d'essai n'envoie qu'aux numéros vérifiés ; le bac à sable WhatsApp n'envoie qu'aux
+   numéros qui l'ont rejoint ; vers le Mali, Twilio n'achemine pas les réponses SMS (STOP par WhatsApp ou sur la fiche).
 
 | Passerelle | Canaux | Réponses STOP | Accusés de réception |
 |---|---|---|---|
 | `simulation` (défaut de la démo) | SMS, WhatsApp | oui (rappel de test) | automatiques ; les numéros finissant par 99 échouent |
-| `twilio` | SMS, WhatsApp | oui | oui, rappels signés (X-Twilio-Signature) |
+| `twilio` | SMS, WhatsApp | WhatsApp (pas de SMS entrants vers le Mali) | oui, rappels signés (X-Twilio-Signature) |
 | `orange` (Orange SMS API, dont SMS Mali) | SMS | non : désinscription sur la fiche client | oui (`receiptRequest`, à valider avec le contrat) |
 
 - Boucle d'envoi dans l'API : lots verrouillés (`FOR UPDATE SKIP LOCKED`, pas de doublon entre instances), débit
@@ -232,7 +243,7 @@ il lui faut davantage de mémoire en production.
 
 ```bash
 cd apps/api
-npm test                       # 33 tests unitaires, sans dépendance
+npm test                       # 34 tests unitaires, sans dépendance
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
 npm run test:e2e               # 62 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)

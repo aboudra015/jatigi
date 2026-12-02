@@ -73,7 +73,9 @@ export function Campaigns() {
           <p>
             <strong>{gw.label}</strong> : {gw.channels.map((ch) => CAMPAIGN_CHANNEL[ch]).join(' et ')}, {gw.ratePerSecond} message{gw.ratePerSecond > 1 ? 's' : ''} par seconde
             {gw.quietHours ? `, aucun envoi entre ${gw.quietHours[0]} h et ${gw.quietHours[1]} h (${gw.timeZone})` : ''}.
-            {gw.inbound ? ' Les réponses STOP ou ARRÊT désinscrivent le client automatiquement.' : ' Cette passerelle ne transmet pas les réponses : les désinscriptions se font sur la fiche client.'}
+            {!gw.inbound ? ' Cette passerelle ne transmet pas les réponses : les désinscriptions se font sur la fiche client.'
+              : gw.provider === 'twilio' ? ' Les réponses STOP ou ARRÊT désinscrivent le client automatiquement sur WhatsApp ; vers le Mali, Twilio n’achemine pas les réponses SMS : désinscription sur la fiche client.'
+              : ' Les réponses STOP ou ARRÊT désinscrivent le client automatiquement.'}
           </p>
           {gw.webhooks ? (
             <dl className="facts">

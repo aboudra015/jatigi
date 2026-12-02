@@ -33,9 +33,10 @@ services:
           property: host
       - key: KEYCLOAK_AUDIENCE
         value: jatigi-api
-      # Envoi des campagnes. simulation : aucun message ne part ; twilio ou orange avec leurs identifiants.
+      # Envoi des campagnes. auto : Twilio dès que TWILIO_* est renseigné (plateforme de test), Orange en
+      # production (ORANGE_*), simulation sinon. Les identifiants se saisissent dans l'onglet Environment du service.
       - key: MESSAGING_PROVIDER
-        value: simulation
+        value: auto
       - key: MESSAGING_WEBHOOK_TOKEN
         generateValue: true
       - key: IMPORT_MODE

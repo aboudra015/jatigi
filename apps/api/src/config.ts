@@ -58,9 +58,24 @@ export function parseQuietHours(v: string | undefined): [number, number] | null 
   return [+m[1], +m[2]];
 }
 
+/**
+ * auto (défaut) : la passerelle dont les identifiants sont présents — Twilio sur la plateforme de test,
+ * Orange en production — sinon la simulation. Les deux à la fois : il faut choisir explicitement.
+ */
+export function chooseProvider(env: NodeJS.ProcessEnv): MessagingProvider {
+  const asked = env.MESSAGING_PROVIDER || 'auto';
+  if (asked !== 'auto') {
+    if (!['simulation', 'twilio', 'orange'].includes(asked)) throw new Error('MESSAGING_PROVIDER doit valoir auto, simulation, twilio ou orange.');
+    return asked as MessagingProvider;
+  }
+  const twilio = !!env.TWILIO_ACCOUNT_SID;
+  const orange = !!env.ORANGE_CLIENT_ID;
+  if (twilio && orange) throw new Error('Identifiants Twilio et Orange présents : précisez MESSAGING_PROVIDER.');
+  return twilio ? 'twilio' : orange ? 'orange' : 'simulation';
+}
+
 function loadMessaging(env: NodeJS.ProcessEnv): MessagingConfig {
-  const provider = (env.MESSAGING_PROVIDER ?? 'simulation') as MessagingProvider;
-  if (!['simulation', 'twilio', 'orange'].includes(provider)) throw new Error('MESSAGING_PROVIDER doit valoir simulation, twilio ou orange.');
+  const provider = chooseProvider(env);
   const ratePerSecond = Number(env.MESSAGING_RATE_PER_SECOND ?? 5);
   if (!(ratePerSecond > 0 && ratePerSecond <= 100)) throw new Error('MESSAGING_RATE_PER_SECOND doit être compris entre 1 et 100.');
   const webhookToken = env.MESSAGING_WEBHOOK_TOKEN || undefined;
