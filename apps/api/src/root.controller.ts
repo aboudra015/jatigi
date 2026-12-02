@@ -1,10 +1,11 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { Public } from './auth/auth.types';
+import { TokenVerifier } from './auth/token-verifier';
 import { APP_CONFIG, AppConfig } from './config';
 
 @Controller()
 export class RootController {
-  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig, private readonly tokens: TokenVerifier) {}
 
   /** Présentation de l'API : ce qu'est le service et où trouver les routes. */
   @Get()
@@ -31,10 +32,13 @@ export class RootController {
   /** Lu par l'interface web avant la connexion : aucun secret n'y figure. */
   @Get('auth/config')
   @Public()
-  authConfig() {
-    const { mode, issuer, webClientId } = this.config.auth;
-    return mode === 'keycloak'
-      ? { mode, keycloak: { authority: issuer, clientId: webClientId } }
-      : { mode, tokenRequired: !!this.config.auth.devToken };
+  async authConfig() {
+    const { mode, webClientId } = this.config.auth;
+    if (mode !== 'keycloak') return { mode, tokenRequired: !!this.config.auth.devToken };
+    try {
+      return { mode, keycloak: { authority: await this.tokens.issuer(), clientId: webClientId } };
+    } catch {
+      throw new ServiceUnavailableException('Le serveur d’identité ne répond pas encore. Réessayez dans un instant.');
+    }
   }
 }

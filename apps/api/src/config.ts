@@ -15,6 +15,11 @@ export interface AppConfig {
   auth: {
     mode: AuthMode;
     issuer?: string;
+    /**
+     * Adresse interne du realm (ex. http://keycloak:8080/realms/jatigi). L'émetteur public est alors lu dans la
+     * découverte OpenID au premier besoin, et les clés sont prises sur le réseau interne.
+     */
+    discoveryUrl?: string;
     audience?: string;
     jwksUrl?: string;
     institutionClaim: string;
@@ -42,8 +47,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const importMode = (env.IMPORT_MODE ?? (env.REDIS_URL ? 'queue' : 'inline')) as ImportMode;
   if (importMode === 'queue' && !env.REDIS_URL) throw new Error('IMPORT_MODE=queue exige REDIS_URL.');
 
-  const issuer = env.KEYCLOAK_ISSUER;
-  if (mode === 'keycloak' && !issuer) throw new Error('KEYCLOAK_ISSUER est obligatoire en mode keycloak.');
+  const issuer = env.KEYCLOAK_ISSUER || undefined;
+  const discoveryUrl = env.KEYCLOAK_DISCOVERY_URL?.replace(/\/+$/, '') || undefined;
+  if (mode === 'keycloak' && !issuer && !discoveryUrl) {
+    throw new Error('KEYCLOAK_ISSUER (ou KEYCLOAK_DISCOVERY_URL) est obligatoire en mode keycloak.');
+  }
+  const keysBase = discoveryUrl ?? issuer;
 
   return {
     nodeEnv,
@@ -57,9 +66,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     auth: {
       mode,
       issuer,
+      discoveryUrl,
       audience: env.KEYCLOAK_AUDIENCE,
       // Keycloak publie ses clés à cette adresse par défaut.
-      jwksUrl: env.KEYCLOAK_JWKS_URL ?? (issuer ? `${issuer}/protocol/openid-connect/certs` : undefined),
+      jwksUrl: env.KEYCLOAK_JWKS_URL ?? (keysBase ? `${keysBase}/protocol/openid-connect/certs` : undefined),
       institutionClaim: env.KEYCLOAK_INSTITUTION_CLAIM ?? 'institution',
       devToken,
       webClientId: env.KEYCLOAK_WEB_CLIENT_ID ?? 'jatigi-web',

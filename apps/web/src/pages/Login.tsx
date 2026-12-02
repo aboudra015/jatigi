@@ -100,7 +100,7 @@ export function LoginCallback() {
         if (cfg.mode !== 'keycloak') throw new Error('Connexion Keycloak non configurée.');
         const user = await userManager(cfg).signinRedirectCallback();
         saveSession(sessionFromAccessToken(user.access_token));
-        navigate('/clients', { replace: true });
+        navigate('/', { replace: true });
       })
       .catch((e: Error) => setError(`La connexion a échoué : ${e.message}`));
   }, [navigate]);

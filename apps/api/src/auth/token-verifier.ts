@@ -18,6 +18,7 @@ export class InvalidTokenError extends Error {}
 @Injectable()
 export class TokenVerifier {
   private readonly jwks?: JWTVerifyGetKey;
+  private issuerPromise?: Promise<string>;
 
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -28,12 +29,38 @@ export class TokenVerifier {
     }
   }
 
+  /** Émetteur attendu : configuré, sinon lu une fois dans la découverte OpenID du realm (nouvel essai après un échec). */
+  issuer(): Promise<string> {
+    const { issuer, discoveryUrl } = this.config.auth;
+    if (issuer) return Promise.resolve(issuer);
+    if (!this.issuerPromise) {
+      this.issuerPromise = fetch(`${discoveryUrl}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(5000) })
+        .then(async (r) => {
+          if (!r.ok) throw new Error(`découverte OpenID : HTTP ${r.status}`);
+          const iss = ((await r.json()) as { issuer?: unknown }).issuer;
+          if (typeof iss !== 'string' || !iss) throw new Error('découverte OpenID sans émetteur');
+          return iss;
+        })
+        .catch((e) => {
+          this.issuerPromise = undefined;
+          throw e;
+        });
+    }
+    return this.issuerPromise;
+  }
+
   async verify(token: string): Promise<VerifiedIdentity> {
     if (!this.jwks) throw new InvalidTokenError('Vérification de jeton désactivée.');
+    let issuer: string;
+    try {
+      issuer = await this.issuer();
+    } catch (e) {
+      throw new InvalidTokenError(`Serveur d’identité injoignable : ${(e as Error).message}`);
+    }
     let payload: JWTPayload;
     try {
       ({ payload } = await jwtVerify(token, this.jwks, {
-        issuer: this.config.auth.issuer,
+        issuer,
         audience: this.config.auth.audience,
       }));
     } catch (e) {

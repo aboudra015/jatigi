@@ -16,6 +16,12 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ DATABASE_URL: 'postgres://x', AUTH_MODE: 'keycloak' })).toThrow('KEYCLOAK_ISSUER');
   });
 
+  it('accepte une adresse interne de découverte à la place de l’émetteur', () => {
+    const c = loadConfig({ DATABASE_URL: 'postgres://x', AUTH_MODE: 'keycloak', KEYCLOAK_DISCOVERY_URL: 'http://kc:8080/realms/jatigi/' });
+    expect(c.auth.issuer).toBeUndefined();
+    expect(c.auth.jwksUrl).toBe('http://kc:8080/realms/jatigi/protocol/openid-connect/certs');
+  });
+
   it('passe en import immédiat sans Redis', () => {
     expect(loadConfig(base).importMode).toBe('inline');
   });

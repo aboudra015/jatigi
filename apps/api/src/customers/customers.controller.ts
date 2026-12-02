@@ -5,7 +5,7 @@ import { Body } from '../common/body';
 import { CustomersService } from './customers.service';
 
 @Controller('customers')
-@Roles(Role.Agent, Role.Compliance, Role.Admin)
+@Roles(Role.Agent, Role.Compliance, Role.Credit, Role.Claims, Role.Admin)
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
 
