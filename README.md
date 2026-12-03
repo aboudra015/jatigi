@@ -8,6 +8,11 @@ Pays pilote : Mali. Institution pilote visée : BOA-Mali (SIB Amplitude).
 Ce dépôt contient les **sprints 0 à 8** : le MVP de la feuille de route, les modules V2 crédit, recouvrement, campagnes (avec envoi direct), assurance et bancassurance, et le tableau de pilotage : socle technique, modèle client, connecteur
 fichier, interface web (clients, fiche 360°, imports SIB), revues KYC/LBC-FT, réclamations, portefeuille et ventes.
 
+**Stack (version 0.9.0)** : API en C# / ASP.NET Core sur .NET 10 (LTS) avec Npgsql, PostgreSQL 16 et sa Row Level
+Security, Keycloak, interface React + Vite, image Docker unique. L'API a été réécrite depuis NestJS en décembre 2026
+à contrat identique (mêmes routes, mêmes réponses, mêmes migrations SQL) ; Redis et BullMQ ont disparu au profit
+d'une file d'imports dans PostgreSQL.
+
 ## Envoi direct des campagnes (sprint 8)
 
 Une campagne passe par trois étapes : **brouillon**, **prête** (destinataires consentants et messages figés),
@@ -130,14 +135,14 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 
 | Brique | Contenu |
 | --- | --- |
-| API | NestJS + TypeScript, préfixe `/api/v1`, santé sur `/health` |
+| API | C# / ASP.NET Core (.NET 10, LTS), préfixe `/api/v1`, santé sur `/health` |
 | Base de données | PostgreSQL 16, migrations SQL versionnées |
 | Isolation | Row Level Security PostgreSQL : chaque institution ne voit que ses données, même en cas de bug applicatif |
 | Authentification | Jetons Keycloak (signature, émetteur, audience) ; rôles `jatigi-admin`, `charge-clientele`, `conformite` |
 | Modèle client | Clients (personnes physiques et morales), comptes, statut KYC, niveau de risque |
 | Connecteur fichier | Import des arrêtés de fin de journée, correspondance des colonnes déclarative, contrôle ligne par ligne |
 | Idempotence | Un fichier déjà importé (même empreinte SHA-256) n'est jamais retraité ; un arrêté ancien n'écrase pas un plus récent |
-| Traitement | En file Redis/BullMQ avec un worker, ou immédiat (`IMPORT_MODE=inline`, outil en ligne de commande) |
+| Traitement | Immédiat (`IMPORT_MODE=inline`, outil en ligne de commande) ou en file PostgreSQL (`IMPORT_MODE=queue`, tâche de fond de l'API) |
 | Audit | Chaque import et chaque consultation de fiche client est tracé ; journal non modifiable par l'API |
 
 ### API disponible
@@ -185,19 +190,19 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 - `generique` : format documenté de Jatigi (UTF-8, `;`, colonnes au nom des champs).
 - `amplitude-exemple` : **format fictif** inspiré d'un arrêté de fin de journée (Latin-1, `;`, dates JJ/MM/AAAA, montants à virgule).
   Il ne reproduit pas un export réel d'Amplitude. Il sera remplacé par le format réel fourni par la DSI de BOA-Mali ;
-  seul `apps/api/src/imports/connectors.ts` changera.
+  seule la configuration `Connectors` de `apps/api/src/Imports/Mapping.cs` changera.
 
 Les fichiers d'exemple (données inventées, avec des erreurs volontaires) sont dans `apps/api/samples/`.
 
 ## Démarrer en local
 
-Prérequis : Docker, ou Node 22 + PostgreSQL 16 + Redis 7.
+Prérequis : Docker, ou le SDK .NET 10 + Node 22 (interface) + PostgreSQL 16.
 
 ```bash
 cp .env.example .env            # puis remplacer les mots de passe
-docker compose up -d postgres redis keycloak
+docker compose up -d postgres keycloak
 docker compose run --rm -e SEED_DEMO=true migrate   # SEED_DEMO : ajoute l'institution de démo BOA-ML
-docker compose up -d api worker
+docker compose up -d api
 ```
 
 Obtenir un jeton de démonstration (utilisateur `admin.boa`, mot de passe `Demo-Jatigi-2026`, à changer) puis importer :
@@ -212,8 +217,7 @@ curl -H "Authorization: Bearer $TOKEN" -F file=@apps/api/samples/amplitude-exemp
 Import en ligne de commande (palier Essentiel, après un dépôt SFTP) :
 
 ```bash
-cd apps/api
-npm run import -- --institution BOA-ML --connector amplitude-exemple --dataset customers --file CLIENTS_20261201.csv
+dotnet Jatigi.Api.dll import --institution BOA-ML --connector amplitude-exemple --dataset customers --file CLIENTS_20261201.csv
 ```
 
 ## Démo sur Render
@@ -226,7 +230,7 @@ Render n'a pas de région en Afrique : aucune donnée réelle de banque ne doit 
 | Service | Web service Docker, `Dockerfile` à la racine (API + interface) |
 | Démarrage | `sh render-start.sh` (migrations puis API) ; configuration complète dans `render.yaml` |
 | Base | Render Postgres ; un seul utilisateur, soumis à la RLS (FORCE) |
-| Imports | `IMPORT_MODE=inline` : pas de Redis ni de worker |
+| Imports | `IMPORT_MODE=inline` : traitement immédiat, pas de service supplémentaire |
 | Accès | Keycloak (`jatigi-keycloak`, `infra/keycloak/Dockerfile`), realm `jatigi` importé au premier démarrage |
 | Identité | Schéma `keycloak` de la même base ; l'API lit les clés et la découverte OpenID sur le réseau interne |
 
@@ -242,14 +246,17 @@ il lui faut davantage de mémoire en production.
 ## Tests
 
 ```bash
-cd apps/api
-npm test                       # 34 tests unitaires, sans dépendance
+dotnet test apps/api/tests/Jatigi.Api.Tests      # 30 tests unitaires xUnit, sans dépendance
+dotnet build apps/api && cd tests/contract && npm ci
 DATABASE_ADMIN_URL=postgres://jatigi_owner:...@localhost:5432/jatigi_test \
 DATABASE_URL=postgres://jatigi_app:...@localhost:5432/jatigi_test \
-npm run test:e2e               # 62 tests sur un vrai PostgreSQL (le schéma de la base de test est recréé)
+npm test                                          # 62 tests de contrat HTTP sur un vrai PostgreSQL (schéma recréé)
 ```
 
-Les tests de bout en bout vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
+Les tests de contrat lancent le vrai binaire de l'API et l'interrogent en HTTP, comme le ferait l'interface : ils sont
+indépendants du langage de l'API. Le build Docker exécute les deux séries ; un échec bloque l'image, donc le déploiement.
+
+Ils vérifient notamment qu'une autre institution ne voit aucun client de BOA-Mali,
 et qu'une connexion applicative sans institution ne lit aucune ligne.
 
 ## Sécurité : points d'attention
@@ -270,7 +277,8 @@ et qu'une connexion applicative sans institution ne lit aucune ligne.
 ## Arborescence
 
 ```
-apps/api/            API NestJS, worker d'import, migrations, tests, fichiers d'exemple
+apps/api/            API ASP.NET Core (.NET 10), migrations SQL, tests unitaires, fichiers d'exemple
+tests/contract/      Tests de contrat HTTP (boîte noire, vrai PostgreSQL)
 apps/web/            Interface web React + Vite
 Dockerfile           Image unique API + interface
 infra/postgres/      Création des rôles, données de démonstration

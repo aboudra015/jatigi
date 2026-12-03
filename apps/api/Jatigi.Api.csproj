@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Jatigi</RootNamespace>
+    <AssemblyName>Jatigi.Api</AssemblyName>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- OfflineStub=true : compilation sans NuGet contre un bouchon de signatures (poste sans accès au dépôt de paquets). -->
+  <ItemGroup Condition="'$(OfflineStub)' != 'true'">
+    <PackageReference Include="Npgsql" Version="9.0.3" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineStub)' == 'true'">
+    <Reference Include="Npgsql" HintPath="/tmp/npgstub/out/Npgsql.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**" />
+    <!-- Migrations SQL et données de démonstration livrées avec le binaire. -->
+    <None Include="migrations/*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="seeds/*.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Jatigi.Api.Tests" />
+  </ItemGroup>
+
+</Project>

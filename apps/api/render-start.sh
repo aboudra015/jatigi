@@ -12,5 +12,5 @@ if [ -z "$KEYCLOAK_DISCOVERY_URL" ]; then
   fi
 fi
 echo "Keycloak interne : ${KEYCLOAK_DISCOVERY_URL:-non configuré} (hostport='${KEYCLOAK_HOSTPORT}', host='${KEYCLOAK_HOST}')"
-node dist/db/migrate.js
-exec node dist/main.js
+dotnet Jatigi.Api.dll migrate
+exec dotnet Jatigi.Api.dll
