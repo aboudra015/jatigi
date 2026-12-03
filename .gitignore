@@ -3,5 +3,3 @@ dist/
 coverage/
 .env
 *.log
-bin/
-obj/

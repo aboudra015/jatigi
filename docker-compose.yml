@@ -2,9 +2,9 @@
 # Ne pas utiliser tel quel en production (mots de passe de démo, Keycloak en mode dev).
 #
 #   cp .env.example .env
-#   docker compose up -d postgres keycloak
+#   docker compose up -d postgres redis keycloak
 #   docker compose run --rm migrate
-#   docker compose up -d api
+#   docker compose up -d api worker
 
 services:
   postgres:
@@ -22,6 +22,10 @@ services:
       interval: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     command: start-dev --import-realm
@@ -35,10 +39,8 @@ services:
     ports: ["8080:8080"]
 
   migrate:
-    build:
-      context: .
-      args: { CONTRACT_TESTS: "false" }
-    command: ["dotnet", "Jatigi.Api.dll", "migrate"]
+    build: .
+    command: ["node", "dist/db/migrate.js"]
     environment:
       DATABASE_ADMIN_URL: postgres://jatigi_owner:${JATIGI_OWNER_PASSWORD}@postgres:5432/jatigi
       APP_DB_ROLE: jatigi_app
@@ -47,13 +49,10 @@ services:
     profiles: ["tools"]
 
   api:
-    build:
-      context: .
-      args: { CONTRACT_TESTS: "false" }
-    environment:
-      PORT: "3000"
+    build: .
+    environment: &app-env
       DATABASE_URL: postgres://jatigi_app:${JATIGI_APP_PASSWORD}@postgres:5432/jatigi
-      # File d'imports dans PostgreSQL, traitée par une tâche de fond de l'API.
+      REDIS_URL: redis://redis:6379
       IMPORT_MODE: queue
       IMPORT_DIR: /data/imports
       AUTH_MODE: keycloak
@@ -64,7 +63,15 @@ services:
     volumes:
       - imports:/data/imports
     ports: ["3000:3000"]
-    depends_on: [postgres, keycloak]
+    depends_on: [postgres, redis, keycloak]
+
+  worker:
+    build: .
+    command: ["node", "dist/worker.js"]
+    environment: *app-env
+    volumes:
+      - imports:/data/imports
+    depends_on: [postgres, redis]
 
 volumes:
   pgdata:
