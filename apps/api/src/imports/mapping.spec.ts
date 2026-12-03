@@ -69,3 +69,33 @@ describe('parseFile (jeu d’exemple Amplitude fictif)', () => {
     expect(() => parseFile(bad, amplitude.datasets.customers!)).toThrow(FileFormatError);
   });
 });
+
+describe('connecteur amplitude-bk (tables BK, UNLOAD Informix)', () => {
+  const bk = findConnector('amplitude-bk')!;
+  const read = (f: string) => readFileSync(join(samples, `amplitude-bk_${f}_20261201.unl`));
+
+  it('lit les clients BKCLI : séparateur « | » final, Latin-1, codes tcli', () => {
+    const parsed = parseFile(read('CLIENTS'), bk.datasets.customers!);
+    expect(parsed.total).toBe(6);
+    expect(parsed.rows.map((r) => r.value.external_ref)).toEqual(['0010001', '0010002', '0010003', '0010006']);
+    expect(parsed.rows[0].value).toMatchObject({ kind: 'PERSON', last_name: 'TRAORÉ', phone: '+22376123456', branch_code: '00101' });
+    expect(parsed.rows[2].value).toMatchObject({ kind: 'COMPANY', company_name: 'Sahel Négoce SARL' });
+    expect(parsed.rows[3].value.kind).toBe('PERSON'); // tcli 3 : entrepreneur individuel
+    expect(parsed.errors.map((e) => e.line)).toEqual([5, 6]); // 31/02 impossible ; tcli 9 inconnu
+  });
+
+  it('lit les comptes BKCOM : devise ISO numérique, solde débiteur, état calculé', () => {
+    const parsed = parseFile(read('COMPTES'), bk.datasets.accounts!);
+    expect(parsed.rows).toHaveLength(6);
+    expect(parsed.rows[2].value).toMatchObject({ balance: '-185000.00', status: 'BLOCKED', currency: 'XOF' });
+    expect(parsed.rows[4].value.currency).toBe('EUR');
+    expect(parsed.rows[5].value.status).toBe('CLOSED');
+    expect(parsed.errors).toEqual([{ line: 8, message: expect.stringContaining('code inconnu « 999 »') }]);
+  });
+
+  it('lit les impayés et isole un montant illisible', () => {
+    const parsed = parseFile(read('IMPAYES'), bk.datasets.arrears!);
+    expect(parsed.rows.map((r) => r.value.days_past_due)).toEqual(['35', '95']);
+    expect(parsed.errors.map((e) => e.line)).toEqual([4]);
+  });
+});

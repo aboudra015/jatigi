@@ -151,7 +151,7 @@ function UploadForm({ onDone }: { onDone: (run: ImportRun) => void }) {
         </fieldset>
         <label>
           Fichier
-          <input type="file" accept=".csv,.txt,.dat" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input type="file" accept=".csv,.txt,.dat,.unl" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
       </div>
       <p className="muted small">Importez dans l’ordre clients, comptes, puis impayés. Le fichier des impayés doit être la liste complète du jour : un impayé absent est considéré comme régularisé.</p>

@@ -100,12 +100,75 @@ const amplitudeArrears: DatasetMapping = {
   },
 };
 
+/*
+ * « amplitude-bk » : extractions calquées sur les tables d'Amplitude (Sopra Banking) — BKCLI pour les clients,
+ * BKCOM pour les comptes, dossiers et échéances de prêt pour les impayés — avec leurs noms de champs courts
+ * (cli, nom, pre, ncp, sde…). Le fichier suit la forme d'un UNLOAD Informix : séparateur « | » y compris en fin de
+ * ligne, Latin-1, dates JJ/MM/AAAA, montants à point décimal, devises en code ISO numérique (952 = XOF).
+ * Une ligne d'en-tête est ajoutée par le script d'extraction (docs/connecteurs/amplitude-extraction.sql).
+ *
+ * À VALIDER avec la DSI de BOA-Mali : ces noms viennent de la structure usuelle d'Amplitude, pas d'une
+ * documentation de la banque. Les codes (tcli, cfe, ife) et les colonnes calculées (tel, email, seg, etat,
+ * mimp, nbj) varient selon la version et le paramétrage. Seul ce fichier changera.
+ */
+const AMPLITUDE_CURRENCIES = { '952': 'XOF', '950': 'XAF', '978': 'EUR', '840': 'USD', XOF: 'XOF', EUR: 'EUR', USD: 'USD' };
+
+const amplitudeBkCustomers: DatasetMapping = {
+  delimiter: '|',
+  encoding: 'latin1',
+  defaultDialCode: '223',
+  fields: {
+    external_ref: { column: 'cli', required: true },
+    // tcli : 1 personne physique, 2 personne morale, 3 entrepreneur individuel (traité comme une personne).
+    kind: { column: 'tcli', required: true, values: { '1': 'PERSON', '2': 'COMPANY', '3': 'PERSON' } },
+    last_name: { column: 'nom', transforms: ['upper'] },
+    first_name: { column: 'pre' },
+    company_name: { column: 'rso' },
+    birth_date: { column: 'dna', transforms: ['date_dmy'] },
+    branch_code: { column: 'age', required: true },
+    phone: { column: 'tel', transforms: ['phone'] },
+    email: { column: 'email', transforms: ['email'] },
+    segment: { column: 'seg', transforms: ['upper'] },
+  },
+};
+
+const amplitudeBkAccounts: DatasetMapping = {
+  delimiter: '|',
+  encoding: 'latin1',
+  fields: {
+    external_ref: { column: 'ncp', required: true },
+    customer_ref: { column: 'cli', required: true },
+    product_code: { column: 'cpro', required: true },
+    currency: { column: 'dev', values: AMPLITUDE_CURRENCIES, default: '952' },
+    balance: { column: 'sde', transforms: ['decimal'] },
+    // etat : calculé à l'extraction depuis cfe (compte clôturé) et ife (interdit / bloqué).
+    status: { column: 'etat', required: true, transforms: ['upper'], values: { O: 'OPEN', B: 'BLOCKED', C: 'CLOSED' } },
+    opened_at: { column: 'dou', transforms: ['date_dmy'] },
+  },
+};
+
+const amplitudeBkArrears: DatasetMapping = {
+  delimiter: '|',
+  encoding: 'latin1',
+  fields: {
+    account_ref: { column: 'ncp', required: true },
+    amount_due: { column: 'mimp', required: true, transforms: ['decimal'] },
+    currency: { column: 'dev', values: AMPLITUDE_CURRENCIES, default: '952' },
+    days_past_due: { column: 'nbj', required: true, transforms: ['integer'] },
+  },
+};
+
 export const CONNECTORS: ConnectorDefinition[] = [
   generic,
   {
     id: 'amplitude-exemple',
     label: 'Amplitude (exemple fictif)',
     datasets: { customers: amplitudeCustomers, accounts: amplitudeAccounts, arrears: amplitudeArrears },
+  },
+  {
+    id: 'amplitude-bk',
+    label: 'Amplitude — tables BK (à valider avec la banque)',
+    datasets: { customers: amplitudeBkCustomers, accounts: amplitudeBkAccounts, arrears: amplitudeBkArrears },
   },
 ];
 

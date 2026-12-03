@@ -186,6 +186,12 @@ En développement : `cd apps/web && npm run dev` (port 5173, appels relayés ver
 - `amplitude-exemple` : **format fictif** inspiré d'un arrêté de fin de journée (Latin-1, `;`, dates JJ/MM/AAAA, montants à virgule).
   Il ne reproduit pas un export réel d'Amplitude. Il sera remplacé par le format réel fourni par la DSI de BOA-Mali ;
   seul `apps/api/src/imports/connectors.ts` changera.
+- `amplitude-bk` : extractions calquées sur les tables d'Amplitude (BKCLI clients, BKCOM comptes, prêts pour les
+  impayés), avec leurs noms de champs courts (`cli`, `nom`, `ncp`, `sde`…), au format d'un UNLOAD Informix
+  (`|` y compris en fin de ligne, Latin-1, dates JJ/MM/AAAA, devise en code ISO numérique, 952 = XOF).
+  Le script d'extraction proposé est `docs/connecteurs/amplitude-extraction.sql`. **À valider avec la DSI de
+  BOA-Mali** : les noms viennent de la structure usuelle d'Amplitude, pas d'une documentation de la banque ; chaque
+  point incertain y est marqué « À VALIDER ».
 
 Les fichiers d'exemple (données inventées, avec des erreurs volontaires) sont dans `apps/api/samples/`.
 
