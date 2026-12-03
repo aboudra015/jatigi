@@ -6,9 +6,10 @@ apt-get install -y -qq --no-install-recommends postgresql nodejs npm > /dev/null
 PGVER=$(ls /usr/lib/postgresql | sort -n | tail -1)
 PGBIN=/usr/lib/postgresql/$PGVER/bin
 mkdir -p /tmp/pgdata && chown postgres /tmp/pgdata
-su postgres -c "$PGBIN/initdb -D /tmp/pgdata -A scram-sha-256 --pwfile=/dev/stdin" <<PW > /dev/null
-postgres-build
-PW
+# Mot de passe jetable, propre au build, passé par un fichier lisible par l'utilisateur postgres.
+echo postgres-build > /tmp/pgpw && chown postgres /tmp/pgpw && chmod 600 /tmp/pgpw
+su postgres -c "$PGBIN/initdb -D /tmp/pgdata -A scram-sha-256 --pwfile=/tmp/pgpw" > /dev/null
+rm -f /tmp/pgpw
 su postgres -c "$PGBIN/pg_ctl -D /tmp/pgdata -o '-p 5432 -k /tmp' -l /tmp/pg.log -w start"
 PGPASSWORD=postgres-build psql -h 127.0.0.1 -U postgres -q <<'SQL'
 CREATE ROLE jatigi_owner LOGIN PASSWORD 'owner-build' NOSUPERUSER;
