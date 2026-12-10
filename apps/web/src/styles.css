@@ -264,3 +264,8 @@ code.url { font-size: 0.8rem; word-break: break-all; background: var(--paper); p
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---- Micro-interactions de l'écran de connexion (src/ui-motion) ---- */
+:root:has(.login-motion) { --um-accent: var(--indigo); --um-cursor: #fff; --um-spotlight: rgba(35, 54, 111, 0.07); --um-spotlight-size: 480px; }
+.um-cursor-dot, .um-cursor-ring { mix-blend-mode: difference; }
+

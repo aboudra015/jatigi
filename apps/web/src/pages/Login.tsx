@@ -2,6 +2,8 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Bogolan } from '../Bogolan';
 import { AuthConfig, getAuthConfig, ROLE_LABELS, saveSession, sessionFromAccessToken, userManager } from '../session';
+import { initUIMotion } from '../ui-motion/ui-motion.js';
+import '../ui-motion/ui-motion.css';
 
 export function Login() {
   const [cfg, setCfg] = useState<AuthConfig | null>(null);
@@ -19,6 +21,9 @@ export function Login() {
     getAuthConfig().then(setCfg, (e: Error) => setError(e.message));
   }, []);
 
+  // Micro-interactions de l'écran public, retirées en le quittant (le CRM n'en a pas).
+  useEffect(() => initUIMotion({ cursor: true, backToTop: { label: 'Revenir en haut de la page' } }), []);
+
   function submitDev(e: FormEvent) {
     e.preventDefault();
     saveSession({
@@ -32,11 +37,11 @@ export function Login() {
   }
 
   return (
-    <div className="login">
+    <div className="login login-motion">
       <Bogolan className="login-band" />
-      <section className="login-panel" aria-labelledby="login-title">
-        <p className="brand brand-dark">Jatigi</p>
-        <h1 id="login-title">Connexion</h1>
+      <section className="login-panel" aria-labelledby="login-title" data-um-spotlight data-um-stagger="90">
+        <p className="brand brand-dark" data-um-reveal>Jatigi</p>
+        <h1 id="login-title" data-um-reveal>Connexion</h1>
         {params.get('expiree') && <p className="notice">Votre session a expiré ou a été refusée. Connectez-vous à nouveau.</p>}
         {error && <p className="notice notice-bad">{error}</p>}
         {!cfg && !error && <p className="muted">Chargement…</p>}
@@ -44,14 +49,14 @@ export function Login() {
         {cfg?.mode === 'keycloak' && (
           <>
             <p>Utilisez l’identifiant fourni par votre institution.</p>
-            <button type="button" className="primary" onClick={() => userManager(cfg).signinRedirect()}>
+            <button type="button" className="primary" onClick={() => userManager(cfg).signinRedirect()} data-um-magnetic="0.3" data-um-hover>
               Se connecter avec mon compte
             </button>
           </>
         )}
 
         {cfg?.mode === 'dev' && (
-          <form onSubmit={submitDev} className="form">
+          <form onSubmit={submitDev} className="form" data-um-reveal>
             <p className="muted">
               Instance de démonstration : indiquez qui vous êtes et le rôle à essayer. Les données sont fictives.
             </p>
@@ -79,7 +84,7 @@ export function Login() {
                 <input required type="password" value={devToken} onChange={(e) => setDevToken(e.target.value)} autoComplete="off" />
               </label>
             )}
-            <button type="submit" className="primary">
+            <button type="submit" className="primary" data-um-magnetic="0.3" data-um-hover>
               Entrer
             </button>
           </form>
